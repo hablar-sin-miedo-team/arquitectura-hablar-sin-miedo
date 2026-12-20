@@ -21,15 +21,15 @@ develop   trabajo diario del equipo y base común
 |------|-----------|------------------|
 | `main` | La versión que se presenta | PR desde `test` |
 | `test` | Versión en pruebas | PR desde `develop` |
-| `develop` | Base común: frontend, documentación, reglas, código compartido | PR desde ramas `AD-XX-*` |
-| `arch/monolito` | Backend como monolito | PR desde ramas `AD-XX-*` |
-| `arch/modular` | Backend como monolito modular (contextos DDD) | PR desde ramas `AD-XX-*` |
-| `arch/microservicios` | Backend separado en servicios | PR desde ramas `AD-XX-*` |
+| `develop` | Base común: frontend, documentación, reglas, código compartido | PR desde ramas `HSM-XX-*` |
+| `arch/monolito` | Backend como monolito | PR desde ramas `HSM-XX-*` |
+| `arch/modular` | Backend como monolito modular (contextos DDD) | PR desde ramas `HSM-XX-*` |
+| `arch/microservicios` | Backend separado en servicios | PR desde ramas `HSM-XX-*` |
 
 ## Reglas
 
 1. Nadie sube directo a `main`, `test`, `develop` ni a ninguna `arch/*`: todo entra por PR.
-2. Las ramas de trabajo se llaman `AD-XX-descripcion` y salen de la rama que toque
+2. Las ramas de trabajo se llaman `HSM-XX-descripcion` y salen de la rama que toque
    (`develop` o la `arch/*` donde se trabaja). El PR vuelve a esa misma rama.
 3. Cada PR necesita 1 aprobación de otro integrante.
 4. Lo común (frontend, documentación, código compartido) va en `develop`. Las `arch/*`

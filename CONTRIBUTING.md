@@ -8,14 +8,14 @@ El detalle del modelo de ramas está en
 - `test`: integración y pruebas. Recibe PR desde `develop`.
 - `develop`: trabajo diario y base común (frontend, documentación, reglas).
 - `arch/monolito`, `arch/modular`, `arch/microservicios`: una rama larga por arquitectura.
-- Ramas de trabajo: `AD-XX-descripcion` (XX = número de la tarea en Jira), creadas desde la
+- Ramas de trabajo: `HSM-XX-descripcion` (XX = número de la tarea en Jira), creadas desde la
   rama donde se va a trabajar (`develop` o la `arch/*` que toque).
-  - Ejemplo: `AD-5-detectar-muletillas`
+  - Ejemplo: `HSM-13-detectar-muletillas`
 
 ## Commits
 Cada commit empieza con la clave de Jira, luego el tipo y la descripción:
 ```
-AD-5 feat: detectar muletillas
+HSM-13 feat: detectar muletillas
 ```
 Tipos: feat, fix, docs, refactor, test, chore, ci, build, perf, style.
 
@@ -30,9 +30,9 @@ Tipos: feat, fix, docs, refactor, test, chore, ci, build, perf, style.
 ## Flujo rápido
 ```bash
 git checkout develop && git pull
-git checkout -b AD-5-detectar-muletillas
+git checkout -b HSM-13-detectar-muletillas
 # ...cambios...
-git commit -m "AD-5 feat: detectar muletillas"
-git push -u origin AD-5-detectar-muletillas
+git commit -m "HSM-13 feat: detectar muletillas"
+git push -u origin HSM-13-detectar-muletillas
 # abrir PR hacia develop
 ```
