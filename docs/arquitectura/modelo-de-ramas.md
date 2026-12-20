@@ -1,18 +1,18 @@
 # Modelo de ramas
 
-El proyecto se desarrolla en un solo repositorio. Las arquitecturas que vamos a comparar
-(monolito, monolito modular y microservicios) viven en ramas largas aparte, para no
-afectar `main`, que solo contiene lo que se presenta.
+El proyecto se desarrolla en un solo repositorio (monorepo). Las arquitecturas que vamos
+a comparar viven en **carpetas numeradas**, no en ramas: `1-monolito/`, `2-modular/`,
+`3-microservicios/` y una cuarta. Se hacen una después de otra; por ahora solo existe
+`1-monolito/`. La decisión está en [ADR-0002](adr/0002-carpeta-por-arquitectura.md).
 
 ```
 main      estable: solo lo que se presenta
   ↑ PR
 test      integración y pruebas (QA)
   ↑ PR
-develop   trabajo diario del equipo y base común
-  ├── arch/monolito
-  ├── arch/modular
-  └── arch/microservicios     ramas largas, una por arquitectura
+develop   trabajo diario del equipo
+  ↑ PR
+HSM-XX-descripcion   ramas de trabajo, salen de develop
 ```
 
 ## Qué contiene cada rama
@@ -21,26 +21,25 @@ develop   trabajo diario del equipo y base común
 |------|-----------|------------------|
 | `main` | La versión que se presenta | PR desde `test` |
 | `test` | Versión en pruebas | PR desde `develop` |
-| `develop` | Base común: frontend, documentación, reglas, código compartido | PR desde ramas `HSM-XX-*` |
-| `arch/monolito` | Backend como monolito | PR desde ramas `HSM-XX-*` |
-| `arch/modular` | Backend como monolito modular (contextos DDD) | PR desde ramas `HSM-XX-*` |
-| `arch/microservicios` | Backend separado en servicios | PR desde ramas `HSM-XX-*` |
+| `develop` | Trabajo diario: todas las carpetas de arquitectura, documentación y reglas | PR desde ramas `HSM-XX-*` |
+
+## Carpetas por arquitectura
+
+```
+1-monolito/        monolito por capas (v1)
+2-modular/         monolito modular con contextos DDD (más adelante)
+3-microservicios/  servicios separados (más adelante)
+```
+
+- Cada carpeta tiene su `README.md` (instalar y correr), su `AGENTS.md` (reglas de la
+  arquitectura) y su propio `backend/` y `frontend/`. Se publica por separado.
+- Un cambio de una arquitectura se hace solo dentro de su carpeta; no se tocan las demás.
+- Lo común (documentación, reglas, plantillas) vive en la raíz.
 
 ## Reglas
 
-1. Nadie sube directo a `main`, `test`, `develop` ni a ninguna `arch/*`: todo entra por PR.
-2. Las ramas de trabajo se llaman `HSM-XX-descripcion` y salen de la rama que toque
-   (`develop` o la `arch/*` donde se trabaja). El PR vuelve a esa misma rama.
+1. Nadie sube directo a `main`, `test` ni `develop`: todo entra por PR.
+2. Las ramas de trabajo se llaman `HSM-XX-descripcion` y salen de `develop`. El PR vuelve
+   a `develop`.
 3. Cada PR necesita 1 aprobación de otro integrante.
-4. Lo común (frontend, documentación, código compartido) va en `develop`. Las `arch/*`
-   solo contienen lo que depende de la arquitectura.
-5. Cada cierto tiempo se hace merge de `develop` hacia cada `arch/*`, para que compartan
-   lo común.
-6. A `main` llega una sola arquitectura, la elegida para presentar, por el camino
-   `develop → test → main`. Las otras quedan en sus ramas como evidencia.
-
-## Costo de este modelo
-
-Un arreglo en código compartido hay que propagarlo a tres ramas. Por eso lo común se
-mantiene en `develop` y las ramas `arch/*` se mantienen lo más pequeñas posible.
-La decisión está registrada en [ADR-0001](adr/0001-ramas-por-arquitectura.md).
+4. `develop` pasa a `test` y `test` pasa a `main` solo mediante PR.

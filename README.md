@@ -74,16 +74,18 @@ y recibe un informe por partes con una nota general, recomendaciones y preguntas
 ## Arquitectura y ramas
 El diseño del dominio sigue DDD. La primera versión es un monolito ordenado por capas
 (`rutas`, `servicios`, `repositorios`, `modelos` e `integraciones`). Mientras se desarrolla,
-el proyecto pasa por tres arquitecturas (monolito, monolito modular y microservicios), cada
-una en su rama `arch/*`, sin afectar `main`.
-Ver [docs/arquitectura](docs/arquitectura/README.md) y el
-[modelo de ramas](docs/arquitectura/modelo-de-ramas.md).
+el proyecto pasa por varias arquitecturas (monolito, monolito modular, microservicios y una
+cuarta), una después de otra. Cada una vive en su propia **carpeta numerada** dentro de
+este repositorio, con su `README.md`, su `AGENTS.md` y su propio backend y frontend.
+Las ramas de trabajo `HSM-XX-descripcion` salen de `develop`.
+Ver [docs/arquitectura](docs/arquitectura/README.md), el
+[modelo de ramas](docs/arquitectura/modelo-de-ramas.md) y el
+[ADR-0002](docs/arquitectura/adr/0002-carpeta-por-arquitectura.md).
 
 ## Estructura del repositorio
 ```
+1-monolito/      Arquitectura 1: monolito por capas (backend FastAPI + frontend React)
 docs/            Documentación (arquitectura, diagramas, investigación, presentación)
-frontend/        Aplicación web
-backend/         Servidor (el código vive en las ramas arch/*)
 .github/         Plantillas de PR e issues y flujo de CI
 ```
 
@@ -95,7 +97,8 @@ _Sujeto a cambios; las decisiones se registran como ADR en `docs/arquitectura/ad
 
 ## Configuración local
 1. Copia `.env.example` a `.env` y completa tus claves (nunca las subas al repositorio).
-2. Instalación del backend y del frontend: _pendiente, se documenta en cada rama._
+2. Instalación del backend y del frontend: cada arquitectura lo explica en su carpeta.
+   - Monolito: ver [1-monolito/README.md](1-monolito/README.md).
 
 ## Entrega
 Beta funcional el 4 de enero de 2027. La exposición final es a mediados de enero y la fecha
