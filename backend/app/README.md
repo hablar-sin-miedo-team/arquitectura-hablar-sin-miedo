@@ -1,3 +1,4 @@
 # backend/app
 
-Código principal del backend, organizado por módulo funcional.
+Código principal del backend. Su organización interna depende de la arquitectura de cada
+rama `arch/*`.

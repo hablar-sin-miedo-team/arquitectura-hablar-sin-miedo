@@ -1,11 +1,11 @@
 ---
 name: Bug
 about: Reportar un error
-title: "AD-XX "
+title: "HSM-XX "
 labels: bug
 ---
 
-**Clave de Jira:** AD-
+**Clave de Jira:** HSM-
 
 ## Qué pasa
 Descripción del error.

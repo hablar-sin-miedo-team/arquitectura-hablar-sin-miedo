@@ -1,4 +1,6 @@
 # frontend
 
-Aplicación web que usará el usuario: grabar su voz, ver resultados y su historial.
-Tecnología: **por definir**.
+Aplicación web (responsive) que usa el estudiante: subir el documento, grabar, ver el
+reporte y practicar con el Modo Profesor.
+
+Tecnología prevista: **React + Vite**. Se crea en su propio PR desde `develop`.
