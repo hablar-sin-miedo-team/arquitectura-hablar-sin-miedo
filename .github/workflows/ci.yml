@@ -2,13 +2,13 @@ name: CI
 
 # Revisión automática de cada PR (HSM-30).
 # Los chequeos de backend y frontend se activan solos cuando existen
-# backend/requirements.txt y frontend/package.json.
+# 1-monolito/backend/requirements.txt y 1-monolito/frontend/package.json.
 
 on:
   pull_request:
-    branches: [main, develop, "arch/**"]
+    branches: [main, test, develop]
   push:
-    branches: [main, develop, "arch/**"]
+    branches: [main, test, develop]
 
 permissions:
   contents: read
@@ -58,10 +58,10 @@ jobs:
       - name: Detectar backend
         id: detectar
         run: |
-          if [ -f backend/requirements.txt ]; then
+          if [ -f 1-monolito/backend/requirements.txt ]; then
             echo "hay=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Aún no hay backend/requirements.txt: se omite este chequeo."
+            echo "Aún no hay 1-monolito/backend/requirements.txt: se omite este chequeo."
             echo "hay=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -70,22 +70,33 @@ jobs:
         with:
           python-version: "3.12" # Se reemplaza por la versión exacta fijada en HSM-31
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: 1-monolito/backend/requirements.txt
 
       - name: Instalar dependencias
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: backend
-        run: pip install -r requirements.txt pytest
+        working-directory: 1-monolito/backend
+        run: pip install -r requirements.txt
 
       - name: Pruebas
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: backend
+        working-directory: 1-monolito/backend
         run: |
           if find . -name "test_*.py" -o -name "*_test.py" | grep -q .; then
             pytest -q
           else
             echo "Aún no hay pruebas del backend."
           fi
+
+      # Regla de capas: las rutas nunca tocan la base (ver 1-monolito/AGENTS.md).
+      - name: Regla de capas (rutas sin repositorios ni modelos)
+        if: steps.detectar.outputs.hay == 'true'
+        working-directory: 1-monolito/backend
+        run: |
+          if grep -rnE '^\s*(from|import)\s+(app\.(repositorios|modelos)|\.\.?(repositorios|modelos))\b' app/rutas --include='*.py'; then
+            echo "::error::Las rutas no pueden importar desde app.repositorios ni app.modelos. Usa un servicio."
+            exit 1
+          fi
+          echo "Regla de capas OK."
 
   frontend:
     name: Frontend
@@ -96,33 +107,38 @@ jobs:
       - name: Detectar frontend
         id: detectar
         run: |
-          if [ -f frontend/package.json ]; then
+          if [ -f 1-monolito/frontend/package.json ]; then
             echo "hay=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Aún no hay frontend/package.json: se omite este chequeo."
+            echo "Aún no hay 1-monolito/frontend/package.json: se omite este chequeo."
             echo "hay=false" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@v4
         if: steps.detectar.outputs.hay == 'true'
         with:
-          node-version: "20" # Se reemplaza por la versión exacta fijada en HSM-31
+          node-version: "22" # Se reemplaza por la versión exacta fijada en HSM-31
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: 1-monolito/frontend/package-lock.json
 
       - name: Instalar dependencias
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: frontend
+        working-directory: 1-monolito/frontend
         run: npm ci
 
       - name: Pruebas
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: frontend
+        working-directory: 1-monolito/frontend
         run: npm test --if-present
+
+      - name: Lint
+        if: steps.detectar.outputs.hay == 'true'
+        working-directory: 1-monolito/frontend
+        run: npm run lint
 
       - name: Compilar
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: frontend
+        working-directory: 1-monolito/frontend
         run: npm run build --if-present
 
   # Un solo chequeo que se exige en las reglas de las ramas.
