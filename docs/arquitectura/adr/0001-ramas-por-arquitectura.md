@@ -1,6 +1,7 @@
 # ADR-0001: Una rama larga por arquitectura
 
-- **Estado:** aceptada
+- **Estado:** reemplazada por ADR-0002
+- **Reemplazada por:** [ADR-0002: Una carpeta por arquitectura](0002-carpeta-por-arquitectura.md)
 - **Fecha:** 2026-12-16
 - **Rama(s) afectadas:** develop, arch/monolito, arch/modular, arch/microservicios
 

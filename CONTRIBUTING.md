@@ -6,10 +6,9 @@ El detalle del modelo de ramas está en
 ## Ramas
 - `main`: versión que se presenta. **Nadie sube directo.** Recibe PR desde `test`.
 - `test`: integración y pruebas. Recibe PR desde `develop`.
-- `develop`: trabajo diario y base común (frontend, documentación, reglas).
-- `arch/monolito`, `arch/modular`, `arch/microservicios`: una rama larga por arquitectura.
-- Ramas de trabajo: `HSM-XX-descripcion` (XX = número de la tarea en Jira), creadas desde la
-  rama donde se va a trabajar (`develop` o la `arch/*` que toque).
+- `develop`: trabajo diario (todas las carpetas de arquitectura, documentación y reglas).
+- Ramas de trabajo: `HSM-XX-descripcion` (XX = número de la tarea en Jira), creadas desde
+  `develop`.
   - Ejemplo: `HSM-13-detectar-muletillas`
 
 ## Commits
@@ -21,7 +20,7 @@ Tipos: feat, fix, docs, refactor, test, chore, ci, build, perf, style.
 Sin emojis y sin firma de ninguna IA en commits ni PR.
 
 ## Pull requests
-1. Sube tu rama y abre un PR **hacia la rama de la que saliste** (`develop` o una `arch/*`).
+1. Sube tu rama y abre un PR **hacia `develop`**.
    Título del PR: `HSM-n: descripción corta`.
 2. Llena la plantilla (clave de Jira, rama destino y qué se hizo).
 3. Se necesita **1 aprobación** de otro integrante para hacer merge.
@@ -44,7 +43,15 @@ Por hacer → En curso → En revisión → Listo.
 - Al abrir el PR, la tarea pasa a **En revisión**.
 - Pasa a **Listo** solo después del merge y con el CI en verde.
 
+## Carpetas por arquitectura
+- Cada arquitectura vive en su propia carpeta numerada: `1-monolito/`, `2-modular/`,
+  `3-microservicios/` y una cuarta. Se hacen una después de otra; por ahora solo existe
+  `1-monolito/`. Ver [ADR-0002](docs/arquitectura/adr/0002-carpeta-por-arquitectura.md).
+- Cada carpeta tiene su `README.md`, su `AGENTS.md` y su propio `backend/` y `frontend/`.
+- Antes de trabajar en una carpeta, lee su `AGENTS.md`. Un cambio de una arquitectura se
+  hace solo dentro de su carpeta: no toques las demás.
+
 ## Arquitectura: DDD sobre capas
 - El diseño del dominio sigue DDD (contextos, entidades y agregados), documentado en `docs/arquitectura`.
 - En la versión monolito el código se ordena por capas: `rutas/` → `servicios/` → `repositorios/` → `modelos/`, y solo `integraciones/` llama a servicios externos. Las rutas nunca tocan la base.
-- Un archivo por función dentro de cada capa (por ejemplo `servicios/velocidad.py`), para que pasar a monolito modular y a microservicios en las ramas `arch/*` sea mover archivos.
+- Un archivo por función dentro de cada capa (por ejemplo `servicios/velocidad.py`), para que pasar a monolito modular (`2-modular/`) y a microservicios (`3-microservicios/`) sea mover archivos.
