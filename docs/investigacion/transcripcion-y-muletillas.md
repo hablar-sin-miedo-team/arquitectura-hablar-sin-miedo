@@ -5,15 +5,23 @@
 - Se envía como ayuda un texto de ejemplo con muletillas, porque Whisper tiende a borrarlas.
 
 ## Riesgo RISK-02: Whisper omite muletillas
-**Estado: sin probar con audio real.** Falta la clave de Groq y las grabaciones.
+**Estado: probado con audio real (2026-12-22). Con el texto de ejemplo, las muletillas se conservan.**
 
-Cómo hacer la prueba:
-1. Grabar 3 audios de 1 minuto diciendo muletillas a propósito y contarlas a mano.
-2. Transcribirlos con `servicios/transcripcion.py`, con y sin el texto de ejemplo.
-3. Anotar aquí cuántas muletillas se conservaron en cada caso.
+Prueba: 3 audios de unos 60 segundos en `.m4a`, de una sola persona, leyendo un guion.
+"Dichas" son las del guion en la parte que alcanzó a grabarse; no se contaron de oído.
+Se contaron "eh", "este", "o sea" y "mmm".
 
 | Audio | Muletillas dichas | Con ejemplo | Sin ejemplo |
 |-------|-------------------|-------------|-------------|
-| 1 | pendiente | pendiente | pendiente |
+| 1 | 10 | 12 | 2 |
+| 2 | 10 | 9 | 2 |
+| 3 | 10 | 10 | 2 |
+| Total | 30 | 31 | 6 |
 
-Si se conservan menos del 70 %, avisar al equipo antes de HSM-35 (muletillas).
+## Conclusiones para HSM-35
+- El texto de ejemplo es necesario: sin él solo sobrevivió "o sea".
+- El total es útil, el tipo no: "mmm" a veces sale como "eh" y "este" como "ah".
+  Conviene contar también "ah" (apareció 3 veces) y mostrar sobre todo el total.
+- Falta comprobar que el texto de ejemplo no invente muletillas: el audio 1 dio más de las
+  del guion. Probar con un audio leído sin muletillas.
+- En el audio 3 se detectaron las 2 pausas largas hechas a propósito (más de 3 s).
