@@ -1,9 +1,16 @@
 from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel
 
-from app.modelos.consentimiento import Consentimiento
 from app.servicios import consentimiento
 
 router = APIRouter()
+
+
+class Consentimiento(BaseModel):
+    """Datos que envía la pantalla de consentimiento."""
+
+    voz: bool
+    camara: bool
 
 
 @router.post("/consentimientos")
