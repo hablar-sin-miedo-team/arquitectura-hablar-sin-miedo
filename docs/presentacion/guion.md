@@ -41,8 +41,8 @@ su voz, su cuerpo y su contenido.
 Más idiomas, planes de pago y uso en colegios y universidades.
 
 ## Arquitectura (para las preguntas)
-Monolito por capas con diseño DDD; después, monolito modular y microservicios, para
-compararlos. Ver [los diagramas](../diagramas/README.md).
+Cuatro etapas, para compararlas: monolito por capas con diseño DDD, monolito modular,
+arquitectura hexagonal y microservicios. Ver [los diagramas](../diagramas/README.md).
 
 ## Antes de presentar
 - [ ] Confirmar la fecha y el tiempo disponible.
