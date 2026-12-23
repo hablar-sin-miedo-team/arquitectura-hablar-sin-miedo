@@ -4,6 +4,17 @@ Aplicación web que ayuda a estudiantes a practicar exposiciones: analiza su exp
 corporal, su voz y la coherencia de su discurso frente a un documento base, y devuelve
 retroalimentación práctica.
 
+## Estado actual
+**App publicada:** https://hablar-sin-miedo.onrender.com (plan gratuito: la primera visita
+puede tardar un minuto).
+
+| Ya está | Falta para la beta |
+|---------|--------------------|
+| Pantalla de consentimiento | Guardar el consentimiento en el backend |
+| Servicios de transcripción y velocidad | Grabar y conectar el audio con esos servicios |
+| Regla para elegir la voz | Informe con nota y detección con YOLO |
+| Pruebas y CI en cada PR | Cuentas, invitados y base de datos |
+
 ## Bienvenida al equipo
 
 Tenemos un mes para sacar una **beta funcional el 4 de enero** y presentar el proyecto
@@ -89,11 +100,14 @@ docs/            Documentación (arquitectura, diagramas, investigación, presen
 .github/         Plantillas de PR e issues y flujo de CI
 ```
 
-## Tecnologías previstas
-Python (FastAPI) en el backend, React con Vite y Tailwind en el frontend, Supabase para
-base de datos y archivos, Render para publicar, YOLO para visión, Whisper (vía Groq) para
-transcripción, un LLM para texto y un modelo abierto en Hugging Face para la voz clonada.
-_Sujeto a cambios; las decisiones se registran como ADR en `docs/arquitectura/adr`._
+## Tecnologías
+Python (FastAPI), React con Vite y Tailwind, Supabase, Render y Groq. Para más adelante:
+YOLO, Gemini y un modelo de voz en Hugging Face.
+
+- Versiones, planes gratuitos y dueños de cuentas:
+  [Stack tecnológico](https://proyectosuce.atlassian.net/wiki/spaces/HSM/pages/16678913)
+  (requiere acceso al Jira del equipo).
+- Decisiones: [`docs/arquitectura/adr`](docs/arquitectura/adr).
 
 ## Configuración local
 1. Copia `.env.example` a `.env` y completa tus claves (nunca las subas al repositorio).
