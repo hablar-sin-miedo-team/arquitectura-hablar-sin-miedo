@@ -5,6 +5,8 @@ construir la aplicación y comparar tres estilos: monolito, monolito modular y
 microservicios, con enfoque DDD.
 
 ## Documentos
+- [Diseño del dominio (DDD)](ddd.md): contextos, agregados y su lugar en las capas.
+- [ADR-0011](adr/0011-ddd-sobre-capas.md): DDD sobre un monolito por capas.
 - [Modelo de ramas](modelo-de-ramas.md): cómo se organizan `main`, `test`, `develop`, las
   ramas de trabajo y las carpetas por arquitectura.
 - [ADR-0010](adr/0010-pesos-de-la-nota.md): pesos de la nota general (voz, cuerpo y
