@@ -42,6 +42,20 @@ Copy-Item .env.example .env
 Completa las claves en `.env` (pídelas a Joel por un canal privado). Para arrancar el
 esqueleto no hace falta ninguna.
 
+`.env` nunca se sube a GitHub. No pegues claves en el chat del grupo, en Jira ni en un PR.
+
+| Variable | Para qué | Dónde se consigue |
+|----------|----------|-------------------|
+| `DATABASE_URL` | Base de datos | Supabase, ver abajo |
+| `GROQ_API_KEY` | Voz a texto | [console.groq.com/keys](https://console.groq.com/keys), botón *Create API Key* |
+| `GEMINI_API_KEY` | Texto y voz estándar | Google AI Studio |
+| `HF_TOKEN` | Voz clonada | Hugging Face, en *Settings → Access Tokens* |
+
+**Base de datos:** en el proyecto de Supabase pulsa **Connect**, elige **Direct (Connection
+string)**, marca **Session pooler** y copia la cadena. La conexión directa usa IPv6 y en
+muchas redes falla. Cambia `[YOUR-DATABASE-PASSWORD]`, corchetes incluidos, por la
+contraseña. Los símbolos se codifican (`@` es `%40`, `#` es `%23`).
+
 ## 2. Backend
 ```powershell
 cd 1-monolito\backend
