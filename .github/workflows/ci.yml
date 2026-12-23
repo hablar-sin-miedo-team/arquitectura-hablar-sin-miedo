@@ -69,7 +69,7 @@ jobs:
       - uses: actions/setup-python@v5
         if: steps.detectar.outputs.hay == 'true'
         with:
-          python-version: "3.12" # Se reemplaza por la versión exacta fijada en HSM-31
+          python-version: "3.12" # La misma que render.yaml
           cache: pip
           cache-dependency-path: 1-monolito/backend/requirements.txt
 
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.detectar.outputs.hay == 'true'
         with:
-          node-version: "22" # Se reemplaza por la versión exacta fijada en HSM-31
+          node-version: "24" # La misma que render.yaml
           cache: npm
           cache-dependency-path: 1-monolito/frontend/package-lock.json
 

@@ -1,0 +1,27 @@
+# Despliegue del monolito en Render (HSM-31). Ver docs/despliegue.md
+services:
+  - type: web
+    name: hablar-sin-miedo
+    runtime: python
+    plan: free
+    branch: develop
+    buildCommand: >-
+      cd 1-monolito/frontend && npm ci && npm run build &&
+      cd ../backend && pip install -r requirements.txt
+    startCommand: cd 1-monolito/backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/salud
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: NODE_VERSION
+        value: "24.11.0"
+      # Los valores se escriben a mano en el panel de Render, nunca aquí
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: HF_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
