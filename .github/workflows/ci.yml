@@ -168,10 +168,16 @@ jobs:
         working-directory: 1-monolito/frontend
         run: npm test --if-present
 
-      - name: Lint
+      # Equivalente a ruff del backend: oxlint (estilo y errores) y tsc (tipos).
+      - name: Lint (oxlint)
         if: steps.detectar.outputs.hay == 'true'
         working-directory: 1-monolito/frontend
         run: npm run lint
+
+      - name: Tipos de TypeScript (tsc)
+        if: steps.detectar.outputs.hay == 'true'
+        working-directory: 1-monolito/frontend
+        run: npx tsc -b
 
       - name: Compilar
         if: steps.detectar.outputs.hay == 'true'
