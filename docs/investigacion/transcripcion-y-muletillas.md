@@ -22,6 +22,6 @@ Se contaron "eh", "este", "o sea" y "mmm".
 - El texto de ejemplo es necesario: sin él solo sobrevivió "o sea".
 - El total es útil, el tipo no: "mmm" a veces sale como "eh" y "este" como "ah".
   Conviene contar también "ah" (apareció 3 veces) y mostrar sobre todo el total.
-- Falta comprobar que el texto de ejemplo no invente muletillas: el audio 1 dio más de las
-  del guion. Probar con un audio leído sin muletillas.
+- El texto de ejemplo no inventó muletillas: un audio 4 leído sin ellas dio 0 en 3 intentos
+  con ejemplo y 0 sin ejemplo. Lo que el audio 1 tuvo de más probablemente se dijo al grabar.
 - En el audio 3 se detectaron las 2 pausas largas hechas a propósito (más de 3 s).
