@@ -142,6 +142,13 @@ jobs:
         working-directory: 1-monolito/frontend
         run: npm run build --if-present
 
+      - name: Pruebas de pantalla (Playwright)
+        if: steps.detectar.outputs.hay == 'true' && hashFiles('1-monolito/frontend/playwright.config.ts') != ''
+        working-directory: 1-monolito/frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
   # Un solo chequeo que se exige en las reglas de las ramas.
   resultado:
     name: CI
