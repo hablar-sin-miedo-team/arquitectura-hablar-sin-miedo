@@ -1,6 +1,6 @@
 # Plan: arquitectura modular y hexagonal (HSM-47 y HSM-48)
 
-**Estado:** propuesta para revisión del equipo. **Fecha límite:** 4 de enero de 2027.
+**Estado:** aprobado (22 de diciembre de 2026). **Fecha límite:** 4 de enero de 2027.
 Cambia el orden del [ADR-0002](adr/0002-carpeta-por-arquitectura.md), que dejaba las
 migraciones para después de la beta.
 
@@ -100,6 +100,5 @@ excepción, con el PR de copia sin ningún otro cambio.
   (pantalla de grabación) tiene conflictos y cambios pedidos.
 
 ## Por decidir
-1. ¿Se aprueba la opción A y este orden? (todo el equipo)
-2. ¿Qué funciones entran en la beta? (Jostin)
-3. ¿Quién programa cada función en `3-hexagonal/`? (Scrum Master con el equipo)
+1. ¿Qué funciones entran en la beta? (Jostin)
+2. ¿Quién programa cada función en `3-hexagonal/`? (Scrum Master con el equipo)
