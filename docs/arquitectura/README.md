@@ -7,6 +7,9 @@ microservicios, con enfoque DDD.
 ## Documentos
 - [Diseño del dominio (DDD)](ddd.md): contextos, agregados y su lugar en las capas.
 - [ADR-0011](adr/0011-ddd-sobre-capas.md): DDD sobre un monolito por capas.
+- [Plan de migraciones](plan-migraciones.md): pasos y fechas para pasar a modular y hexagonal.
+- [ADR-0012](adr/0012-monolito-modular.md): monolito modular.
+- [ADR-0013](adr/0013-arquitectura-hexagonal.md): arquitectura hexagonal (puertos y adaptadores).
 - [Modelo de ramas](modelo-de-ramas.md): cómo se organizan `main`, `test`, `develop`, las
   ramas de trabajo y las carpetas por arquitectura.
 - [ADR-0010](adr/0010-pesos-de-la-nota.md): pesos de la nota general (voz, cuerpo y
