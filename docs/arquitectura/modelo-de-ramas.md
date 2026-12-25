@@ -2,8 +2,9 @@
 
 El proyecto se desarrolla en un solo repositorio (monorepo). Las arquitecturas que vamos
 a comparar viven en **carpetas numeradas**, no en ramas: `1-monolito/`, `2-modular/`,
-`3-microservicios/` y una cuarta. Se hacen una después de otra; por ahora solo existe
-`1-monolito/`. La decisión está en [ADR-0002](adr/0002-carpeta-por-arquitectura.md).
+`3-hexagonal/` y `4-microservicios/`. Se hacen una después de otra. La decisión está en
+[ADR-0002](adr/0002-carpeta-por-arquitectura.md) y el orden en
+[ADR-0015](adr/0015-orden-de-las-arquitecturas.md).
 
 ```
 main      estable: solo lo que se presenta
@@ -27,8 +28,9 @@ HSM-XX-descripcion   ramas de trabajo, salen de develop
 
 ```
 1-monolito/        monolito por capas (v1)
-2-modular/         monolito modular con contextos DDD (más adelante)
-3-microservicios/  servicios separados (más adelante)
+2-modular/         monolito modular con contextos DDD
+3-hexagonal/       puertos y adaptadores
+4-microservicios/  servicios separados (más adelante)
 ```
 
 - Cada carpeta tiene su `README.md` (instalar y correr), su `AGENTS.md` (reglas de la
