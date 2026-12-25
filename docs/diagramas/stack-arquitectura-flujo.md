@@ -49,6 +49,35 @@ flowchart LR
 Es un solo programa: FastAPI responde `/api` y entrega la app React compilada.
 Las rutas nunca tocan la base y solo `integraciones/` llama a servicios externos.
 
+## Evolución de la arquitectura
+
+```mermaid
+flowchart LR
+    A["1-monolito<br/>por capas"] --> B["2-modular<br/>módulos por contexto DDD"]
+    B --> C["3-hexagonal<br/>puertos y adaptadores"]
+    C --> D["4-microservicios<br/>servicios separados"]
+```
+
+Las tres primeras siguen siendo un solo programa. Fechas y condiciones en el
+[plan de migraciones](../arquitectura/plan-migraciones.md).
+
+## Módulo hexagonal
+
+```mermaid
+flowchart LR
+    W[Rutas HTTP] --> CU
+    subgraph Modulo [Módulo, por ejemplo análisis]
+        CU["aplicacion: casos de uso"] --> DO["dominio: reglas en Python puro"]
+        CU --> P{{"puertos"}}
+    end
+    G[Adaptador Groq] -. cumple .-> P
+    B[Adaptador base de datos] -. cumple .-> P
+    F[Adaptador falso para pruebas] -. cumple .-> P
+```
+
+El dominio y los casos de uso no conocen FastAPI, la base ni los servicios de IA
+([ADR-0013](../arquitectura/adr/0013-arquitectura-hexagonal.md)).
+
 ## Flujo de procesamiento
 
 ```mermaid
