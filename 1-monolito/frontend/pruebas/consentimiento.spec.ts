@@ -32,7 +32,7 @@ test('envía una sola aceptación y espera la respuesta antes de avanzar', async
   await expect(page.getByRole('button', { name: 'Guardando…' })).toBeDisabled()
   await page.evaluate(() => document.forms[0].requestSubmit())
   espera.resolve()
-  await expect(page.getByRole('status')).toContainText('Consentimiento registrado')
+  await expect(page.getByRole('status')).toContainText('Consentimiento aceptado')
   expect(envios).toHaveLength(1)
 })
 
