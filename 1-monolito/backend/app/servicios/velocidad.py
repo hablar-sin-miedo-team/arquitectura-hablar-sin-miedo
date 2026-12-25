@@ -1,4 +1,4 @@
-"""Velocidad al hablar y pausas (HSM-34, versión 1).
+"""Velocidad al hablar y pausas (HSM-34, versión 2).
 
 Recibe la lista de palabras con su hora que devuelve la transcripción
 (Whisper vía Groq, HSM-13), por ejemplo:
@@ -7,6 +7,7 @@ Recibe la lista de palabras con su hora que devuelve la transcripción
 
 Es lógica pura: no llama a ninguna API.
 Rangos y fuentes: docs/investigacion/velocidad-y-pausas.md
+Puntaje de 0 a 100: docs/arquitectura/adr/0010-pesos-de-la-nota.md
 """
 
 from dataclasses import dataclass, field
@@ -20,6 +21,11 @@ PPM_MAXIMO_ALGO_RAPIDO = 170  # de 151 a 170 es "algo_rapido"; más es "muy_rapi
 PAUSA_MINIMA = 0.5  # menos de esto no cuenta como pausa
 PAUSA_MAXIMA_NORMAL = 2.0  # de 0.5 a 2 s es "normal"
 PAUSA_MAXIMA_LARGA = 3.0  # más de 2 y hasta 3 s es "larga"; más es "muy_larga"
+
+# --- Puntaje de 0 a 100 (ADR-0010). ---
+PUNTAJE_POR_CATEGORIA = {"lento": 70, "ideal": 100, "algo_rapido": 70, "muy_rapido": 40}
+DESCUENTO_PAUSA_LARGA = 5
+DESCUENTO_PAUSA_MUY_LARGA = 10
 
 SIN_DATOS = "sin_datos"
 TIPOS_DE_PAUSA = ("normal", "larga", "muy_larga")
@@ -54,6 +60,7 @@ class ResultadoVelocidad:
     mensaje: str
     pausas: list[Pausa] = field(default_factory=list)
     pausas_por_tipo: dict[str, int] = field(default_factory=dict)
+    puntaje: int | None = None
 
 
 def es_palabra_valida(palabra: dict) -> bool:
@@ -125,6 +132,19 @@ def contar_pausas_por_tipo(pausas: list[Pausa]) -> dict[str, int]:
     return {tipo: sum(1 for p in pausas if p.tipo == tipo) for tipo in TIPOS_DE_PAUSA}
 
 
+def calcular_puntaje(categoria: str, pausas_por_tipo: dict[str, int]) -> int | None:
+    """Promedio del puntaje de velocidad y el de pausas; None si no hubo palabras."""
+    if categoria == SIN_DATOS:
+        return None
+    descuento = (
+        pausas_por_tipo["larga"] * DESCUENTO_PAUSA_LARGA
+        + pausas_por_tipo["muy_larga"] * DESCUENTO_PAUSA_MUY_LARGA
+    )
+    puntaje_pausas = max(0, 100 - descuento)
+    # El medio punto sube (82.5 -> 83); round() de Python lo llevaría al número par.
+    return (PUNTAJE_POR_CATEGORIA[categoria] + puntaje_pausas + 1) // 2
+
+
 def resultado_sin_datos() -> ResultadoVelocidad:
     """Resultado cuando no hay palabras con las que medir."""
     return ResultadoVelocidad(
@@ -139,7 +159,7 @@ def resultado_sin_datos() -> ResultadoVelocidad:
 
 
 def analizar_velocidad(palabras: list[dict] | None) -> ResultadoVelocidad:
-    """Calcula velocidad (ppm), categoría, mensaje y pausas a partir de las palabras con hora."""
+    """Calcula velocidad (ppm), categoría, mensaje, pausas y puntaje de las palabras con hora."""
     limpias = limpiar_palabras(palabras)
     if not limpias:
         return resultado_sin_datos()
@@ -151,6 +171,7 @@ def analizar_velocidad(palabras: list[dict] | None) -> ResultadoVelocidad:
     ppm = calcular_ppm(len(limpias), duracion)
     categoria = clasificar_velocidad(ppm)
     pausas = detectar_pausas(limpias)
+    pausas_por_tipo = contar_pausas_por_tipo(pausas)
     return ResultadoVelocidad(
         total_palabras=len(limpias),
         duracion_segundos=round(duracion, 2),
@@ -158,5 +179,6 @@ def analizar_velocidad(palabras: list[dict] | None) -> ResultadoVelocidad:
         categoria=categoria,
         mensaje=MENSAJES[categoria],
         pausas=pausas,
-        pausas_por_tipo=contar_pausas_por_tipo(pausas),
+        pausas_por_tipo=pausas_por_tipo,
+        puntaje=calcular_puntaje(categoria, pausas_por_tipo),
     )
