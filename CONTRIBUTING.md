@@ -45,8 +45,9 @@ Por hacer → En curso → En revisión → Listo.
 
 ## Carpetas por arquitectura
 - Cada arquitectura vive en su propia carpeta numerada: `1-monolito/`, `2-modular/`,
-  `3-microservicios/` y una cuarta. Se hacen una después de otra; por ahora solo existe
-  `1-monolito/`. Ver [ADR-0002](docs/arquitectura/adr/0002-carpeta-por-arquitectura.md).
+  `3-hexagonal/` y `4-microservicios/`. Se hacen una después de otra. Ver
+  [ADR-0002](docs/arquitectura/adr/0002-carpeta-por-arquitectura.md) y
+  [ADR-0015](docs/arquitectura/adr/0015-orden-de-las-arquitecturas.md).
 - Cada carpeta tiene su `README.md`, su `AGENTS.md` y su propio `backend/` y `frontend/`.
 - Antes de trabajar en una carpeta, lee su `AGENTS.md`. Un cambio de una arquitectura se
   hace solo dentro de su carpeta: no toques las demás.
@@ -54,4 +55,4 @@ Por hacer → En curso → En revisión → Listo.
 ## Arquitectura: DDD sobre capas
 - El diseño del dominio sigue DDD (contextos, entidades y agregados), documentado en `docs/arquitectura`.
 - En la versión monolito el código se ordena por capas: `rutas/` → `servicios/` → `repositorios/` → `modelos/`, y solo `integraciones/` llama a servicios externos. Las rutas nunca tocan la base.
-- Un archivo por función dentro de cada capa (por ejemplo `servicios/velocidad.py`), para que pasar a monolito modular (`2-modular/`) y a microservicios (`3-microservicios/`) sea mover archivos.
+- Un archivo por función dentro de cada capa (por ejemplo `servicios/velocidad.py`), para que pasar a monolito modular (`2-modular/`), a hexagonal (`3-hexagonal/`) y a microservicios (`4-microservicios/`) sea mover archivos.
