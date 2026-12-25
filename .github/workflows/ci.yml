@@ -1,8 +1,8 @@
 name: CI
 
 # Revisión automática de cada PR (HSM-30).
-# Los chequeos de backend y frontend se activan solos cuando existen
-# 1-monolito/backend/requirements.txt y 1-monolito/frontend/package.json.
+# Los chequeos de backend y frontend se repiten en cada carpeta de arquitectura
+# (ver `matrix`) y se activan cuando existen su requirements.txt y su package.json.
 
 on:
   pull_request:
@@ -64,18 +64,22 @@ jobs:
           ./actionlint -color
 
   backend:
-    name: Backend
+    name: Backend (${{ matrix.carpeta }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # El fallo de una carpeta no tapa el resultado de la otra
+      matrix:
+        carpeta: [1-monolito, 2-modular]
     steps:
       - uses: actions/checkout@v4
 
       - name: Detectar backend
         id: detectar
         run: |
-          if [ -f 1-monolito/backend/requirements.txt ]; then
+          if [ -f ${{ matrix.carpeta }}/backend/requirements.txt ]; then
             echo "hay=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Aún no hay 1-monolito/backend/requirements.txt: se omite este chequeo."
+            echo "Aún no hay ${{ matrix.carpeta }}/backend/requirements.txt: se omite este chequeo."
             echo "hay=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -84,16 +88,16 @@ jobs:
         with:
           python-version: "3.12" # La misma que render.yaml
           cache: pip
-          cache-dependency-path: 1-monolito/backend/requirements.txt
+          cache-dependency-path: ${{ matrix.carpeta }}/backend/requirements.txt
 
       - name: Instalar dependencias
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/backend
+        working-directory: ${{ matrix.carpeta }}/backend
         run: pip install -r requirements.txt
 
       - name: Pruebas
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/backend
+        working-directory: ${{ matrix.carpeta }}/backend
         run: |
           if [ -n "$(find . -name "test_*.py" -o -name "*_test.py")" ]; then
             pytest -q
@@ -101,10 +105,10 @@ jobs:
             echo "Aún no hay pruebas del backend."
           fi
 
-      # Regla de capas: las rutas nunca tocan la base (ver 1-monolito/AGENTS.md).
+      # Regla de capas: las rutas nunca tocan la base (ver AGENTS.md de cada carpeta).
       - name: Regla de capas (rutas sin repositorios ni modelos)
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/backend
+        working-directory: ${{ matrix.carpeta }}/backend
         run: |
           if grep -rnE '^\s*(from|import)\s+(app\.(repositorios|modelos)|\.\.?(repositorios|modelos))\b' app/rutas --include='*.py'; then
             echo "::error::Las rutas no pueden importar desde app.repositorios ni app.modelos. Usa un servicio."
@@ -113,10 +117,10 @@ jobs:
           echo "Regla de capas OK."
 
       # Va después de las pruebas: si el estilo falla, las pruebas igual se ven.
-      # Estilo y errores del Python (config en 1-monolito/backend/ruff.toml).
+      # Estilo y errores del Python (config en backend/ruff.toml).
       - name: Estilo del Python (ruff)
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/backend
+        working-directory: ${{ matrix.carpeta }}/backend
         run: |
           pip install ruff==0.17.8
           ruff check .
@@ -125,24 +129,28 @@ jobs:
       - name: Librerías con fallos conocidos (pip-audit, solo avisa)
         if: steps.detectar.outputs.hay == 'true'
         continue-on-error: true
-        working-directory: 1-monolito/backend
+        working-directory: ${{ matrix.carpeta }}/backend
         run: |
           pip install pip-audit==2.10.1
           pip-audit -r requirements.txt
 
   frontend:
-    name: Frontend
+    name: Frontend (${{ matrix.carpeta }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # El fallo de una carpeta no tapa el resultado de la otra
+      matrix:
+        carpeta: [1-monolito, 2-modular]
     steps:
       - uses: actions/checkout@v4
 
       - name: Detectar frontend
         id: detectar
         run: |
-          if [ -f 1-monolito/frontend/package.json ]; then
+          if [ -f ${{ matrix.carpeta }}/frontend/package.json ]; then
             echo "hay=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Aún no hay 1-monolito/frontend/package.json: se omite este chequeo."
+            echo "Aún no hay ${{ matrix.carpeta }}/frontend/package.json: se omite este chequeo."
             echo "hay=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -151,44 +159,44 @@ jobs:
         with:
           node-version: "24" # La misma que render.yaml
           cache: npm
-          cache-dependency-path: 1-monolito/frontend/package-lock.json
+          cache-dependency-path: ${{ matrix.carpeta }}/frontend/package-lock.json
 
       - name: Instalar dependencias
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/frontend
+        working-directory: ${{ matrix.carpeta }}/frontend
         run: npm ci
 
       # Solo avisa: un fallo aquí NO bloquea el PR.
       - name: Librerías con fallos conocidos (npm audit, solo avisa)
         if: steps.detectar.outputs.hay == 'true'
         continue-on-error: true
-        working-directory: 1-monolito/frontend
+        working-directory: ${{ matrix.carpeta }}/frontend
         run: npm audit --audit-level=high
 
       - name: Pruebas
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/frontend
+        working-directory: ${{ matrix.carpeta }}/frontend
         run: npm test --if-present
 
       # Equivalente a ruff del backend: oxlint (estilo y errores) y tsc (tipos).
       - name: Lint (oxlint)
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/frontend
+        working-directory: ${{ matrix.carpeta }}/frontend
         run: npm run lint
 
       - name: Tipos de TypeScript (tsc)
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/frontend
+        working-directory: ${{ matrix.carpeta }}/frontend
         run: npx tsc -b
 
       - name: Compilar
         if: steps.detectar.outputs.hay == 'true'
-        working-directory: 1-monolito/frontend
+        working-directory: ${{ matrix.carpeta }}/frontend
         run: npm run build --if-present
 
       - name: Pruebas de pantalla (Playwright)
-        if: steps.detectar.outputs.hay == 'true' && hashFiles('1-monolito/frontend/playwright.config.ts') != ''
-        working-directory: 1-monolito/frontend
+        if: steps.detectar.outputs.hay == 'true' && hashFiles(format('{0}/frontend/playwright.config.ts', matrix.carpeta)) != ''
+        working-directory: ${{ matrix.carpeta }}/frontend
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e
