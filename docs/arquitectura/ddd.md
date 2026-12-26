@@ -41,6 +41,8 @@ usan su resultado.
 | Puntaje | Número de 0 a 100 que entrega cada análisis (ADR-0010) |
 | Nota | Combinación de los puntajes según sus pesos |
 | Práctica | Sesión del Modo Profesor con preguntas y respuestas |
+| Exposición | Tema que una cuenta practica, con un título. Agrupa sus intentos (RN-33) |
+| Intento | Cada grabación de una misma exposición; desde el segundo se compara con el anterior |
 
 ## Agregados
 
@@ -63,8 +65,20 @@ consiste en agrupar esos archivos por contexto.
 
 | Contexto | `rutas/` | `servicios/` | `repositorios/` | `integraciones/` |
 |----------|----------|--------------|-----------------|------------------|
-| Identidad | `invitados`, `auth`, `consentimientos` | `cuentas`, `limites`, `borrado` | `usuarios`, `invitados` | |
+| Identidad | `auth`, `consentimientos` | `invitados`, `consentimiento`, `cuentas`, `limites`, `borrado` | `usuarios`, `invitados` | |
 | Contenido | `documentos` | `documentos` | `documentos` | |
-| Práctica | `grabaciones`, `historial` | `grabaciones` | `grabaciones` | almacenamiento |
+| Práctica | `grabaciones`, `historial` | `grabaciones` | `grabaciones` | `almacenamiento` |
 | Análisis | | `transcripcion`, `velocidad`, `muletillas`, `tono`, `cuerpo`, `coherencia`, `nota` | `informes` | `groq_whisper`, LLM |
-| Entrenamiento | `practicas`, `medallas` | `preguntas`, `voz_propia`, `medallas` | `practicas` | LLM, voz |
+| Entrenamiento | `practicas`, `medallas` | `preguntas`, `voz`, `medallas` | `practicas` | LLM, voz |
+
+Notas:
+- Cada agregado se guarda con el repositorio de su raíz: los consentimientos con
+  `repositorios/invitados` (o `usuarios`) y las etapas con `repositorios/grabaciones`.
+- El invitado no tiene ruta propia: se crea al aceptar el consentimiento
+  (`POST /api/consentimientos`). `servicios/invitados` crea su cookie y lo reconoce.
+- Un contexto usa a otro por sus `servicios/`, nunca por sus `repositorios/`. Por ejemplo,
+  `servicios/grabaciones` pregunta a `servicios/consentimiento`. Así, en `2-modular/` esa
+  llamada pasa a ser el `api.py` del otro módulo.
+- `repositorios/conexion.py` no es de ningún contexto: en `2-modular/` va a `compartido/`.
+- Acceso a la base con SQL y psycopg, sin ORM: las tablas se definen en
+  `supabase/migrations/` (ADR-0011: sin patrones que no hagan falta).

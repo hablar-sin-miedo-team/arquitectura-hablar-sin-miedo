@@ -1,33 +1,36 @@
-"""Acepta el consentimiento de un invitado (HSM-32).
+"""Consentimiento de voz y cámara del invitado (contexto Identidad, HSM-32 y HSM-33)."""
 
-Todavía no se guarda en la base: falta la tabla CONSENTIMIENTO.
-"""
+from app.repositorios import invitados as repositorio
+from app.servicios import invitados
 
-from uuid import UUID, uuid4
+# Versión del texto del aviso. Cambia cuando HSM-51 publique el texto oficial.
+VERSION_VIGENTE = "1.0"
 
 
 class ConsentimientoIncompleto(ValueError):
     """La persona no aceptó el uso de la voz y de la cámara."""
 
 
-def aceptar(voz: bool, camara: bool, invitado: str | None = None) -> str:
-    """Devuelve el identificador del invitado.
+def aceptar(voz: bool, camara: bool, token: str | None = None) -> str:
+    """Guarda el consentimiento y devuelve el token para la cookie del invitado.
 
     Reglas:
     1. Si falta el permiso de voz o el de cámara, lanza ConsentimientoIncompleto.
-    2. Si ya trae un identificador válido, se conserva.
-    3. Si no, devuelve uno nuevo que nadie pueda adivinar.
+    2. Si la cookie es de un invitado que no venció, se conserva el mismo invitado y token.
+    3. Si no, se crea un invitado nuevo con sus consentimientos, en un solo paso.
+    4. Aceptar dos veces la misma versión no crea otra fila (lo hace la base).
     """
     if not (voz and camara):
         raise ConsentimientoIncompleto("Falta aceptar el uso de la voz y de la cámara.")
-    if invitado and _es_uuid(invitado):
-        return invitado
-    return str(uuid4())
+    invitado_id = invitados.reconocer(token)
+    if invitado_id is None:
+        # Invitado y consentimientos se crean juntos: nunca queda un invitado sin aceptar.
+        return invitados.crear(VERSION_VIGENTE).token
+    repositorio.guardar_consentimientos(invitado_id, VERSION_VIGENTE)
+    return token
 
 
-def _es_uuid(texto: str) -> bool:
-    try:
-        UUID(texto)
-    except ValueError:
-        return False
-    return True
+def acepto(token: str | None) -> bool:
+    """True si el invitado de esa cookie aceptó la versión vigente (RN-08)."""
+    invitado_id = invitados.reconocer(token)
+    return invitado_id is not None and repositorio.acepto(invitado_id, VERSION_VIGENTE)
