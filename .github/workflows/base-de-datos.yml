@@ -1,7 +1,8 @@
 name: Base de datos
 
 # Levanta la base con el mismo docker-compose.yml del equipo, aplica las migraciones
-# desde cero y pasa las pruebas de reglas (HSM-32). Ver supabase/README.md.
+# desde cero, pasa las pruebas de reglas y prueba los repositorios del backend contra
+# esa base (HSM-32). Ver supabase/README.md.
 
 on:
   pull_request:
@@ -9,12 +10,18 @@ on:
     paths:
       - "supabase/**"
       - "docker-compose.yml"
+      - "1-monolito/backend/app/repositorios/**"
+      - "1-monolito/backend/pruebas/base/**"
+      - "1-monolito/backend/requirements.txt"
       - ".github/workflows/base-de-datos.yml"
   push:
     branches: [main, test, develop]
     paths:
       - "supabase/**"
       - "docker-compose.yml"
+      - "1-monolito/backend/app/repositorios/**"
+      - "1-monolito/backend/pruebas/base/**"
+      - "1-monolito/backend/requirements.txt"
       - ".github/workflows/base-de-datos.yml"
 
 permissions:
@@ -62,6 +69,21 @@ jobs:
 
       - name: Pruebas de reglas
         run: docker compose exec -T db psql -U hsm -d hsm -q -v ON_ERROR_STOP=1 -f /pruebas/reglas.sql
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # La misma que render.yaml
+          cache: pip
+          cache-dependency-path: 1-monolito/backend/requirements.txt
+
+      - name: Repositorios del backend contra la base
+        working-directory: 1-monolito/backend
+        env:
+          DATABASE_URL: postgresql://hsm:hsm@localhost:5433/hsm
+          HSM_EXIGIR_BASE: "1" # Si no hay base, falla en vez de saltarse.
+        run: |
+          pip install -r requirements.txt
+          pytest pruebas/base -v
 
       - name: Tablas creadas
         if: always()

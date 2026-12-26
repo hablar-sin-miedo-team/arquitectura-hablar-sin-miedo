@@ -74,6 +74,9 @@ Correr las pruebas:
 ```powershell
 pytest
 ```
+Las pruebas de `pruebas/base/` usan la base local de Docker (`docker compose up -d`). Si no
+está levantada, o si `DATABASE_URL` no apunta a `localhost`, se saltan: así nunca escriben
+datos de prueba en Supabase.
 
 Arrancar el servidor:
 ```powershell
