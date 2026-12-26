@@ -1,0 +1,241 @@
+"""Grabar una exposición y seguir su análisis (HSM-32, contexto Práctica).
+
+Sprint 1: solo invitados; las cuentas llegan con HSM-37. Análisis del Sprint 1:
+transcripción y velocidad. Los demás se suman a ETAPAS cuando estén listos.
+"""
+
+import json
+import logging
+import uuid
+from dataclasses import asdict
+from datetime import UTC
+from pathlib import Path
+from uuid import UUID
+
+from app.integraciones import almacenamiento
+from app.repositorios import grabaciones as repositorio
+from app.servicios import consentimiento, invitados, nota, transcripcion, velocidad
+
+registro = logging.getLogger(__name__)
+
+DURACION_MAXIMA = 300  # segundos (RN-12)
+ETAPAS = ["transcripcion", "velocidad"]
+# Tipo de cada formato, el mismo que acepta el bucket audios (migración 0001).
+TIPOS_DE_AUDIO = {
+    ".webm": "audio/webm",
+    ".ogg": "audio/ogg",
+    ".mp3": "audio/mpeg",
+    ".mpeg": "audio/mpeg",
+    ".mpga": "audio/mpeg",
+    ".mp4": "audio/mp4",
+    ".m4a": "audio/x-m4a",
+    ".wav": "audio/wav",
+    ".flac": "audio/flac",
+}
+
+
+# --- Errores: la ruta convierte cada uno en su código HTTP (ver el contrato de la API). ---
+class ErrorDeGrabacion(Exception):
+    """Algo impide crear o ver la grabación. El mensaje es para la persona."""
+
+
+class SinSesion(ErrorDeGrabacion):
+    pass
+
+
+class SinConsentimiento(ErrorDeGrabacion):
+    pass
+
+
+class SoloConCuenta(ErrorDeGrabacion):
+    pass
+
+
+class YaTieneGrabacion(ErrorDeGrabacion):
+    pass
+
+
+class AudioDemasiadoGrande(ErrorDeGrabacion):
+    pass
+
+
+class FormatoNoAdmitido(ErrorDeGrabacion):
+    pass
+
+
+class DatosNoValidos(ErrorDeGrabacion):
+    pass
+
+
+class NoEncontrada(ErrorDeGrabacion):
+    pass
+
+
+class AudioNoGuardado(ErrorDeGrabacion):
+    pass
+
+
+def crear(
+    token: str | None,
+    contenido: bytes,
+    nombre: str,
+    duracion_segundos: int,
+    datos_cuerpo: str | None = None,
+    documento_id: str | None = None,
+) -> UUID:
+    """Guarda el audio y crea la grabación en estado procesando. El análisis va aparte.
+
+    Reglas:
+    1. Hace falta la cookie de invitado (401) y haber aceptado el aviso vigente (403, RN-08).
+    2. Un invitado no puede comparar con un documento (403) y graba una sola vez (409, RN-02).
+    3. El audio pesa hasta 25 MB (413), en un formato que acepta Groq (415).
+    4. La duración va de 1 a 300 segundos (422, RN-12). Nunca se guarda video (RN-10).
+    5. Si algo falla después de subir el audio, el audio se borra: no queda nada a medias.
+    """
+    invitado_id = invitados.reconocer(token)
+    if invitado_id is None:
+        raise SinSesion("Acepta el aviso de voz y cámara para empezar.")
+    if not consentimiento.acepto(token):
+        raise SinConsentimiento("Falta aceptar el uso de la voz y de la cámara.")
+    if documento_id:
+        raise SoloConCuenta("Para comparar con un documento necesitas una cuenta.")
+    extension = _validar_audio(contenido, nombre)
+    if not 1 <= duracion_segundos <= DURACION_MAXIMA:
+        raise DatosNoValidos("La grabación debe durar entre 1 segundo y 5 minutos.")
+    cuerpo = _leer_datos_cuerpo(datos_cuerpo)
+    if repositorio.invitado_tiene_grabacion(invitado_id):
+        raise YaTieneGrabacion(
+            "Como invitado puedes hacer una sola grabación. Crea una cuenta para seguir."
+        )
+
+    grabacion_id = uuid.uuid4()
+    ruta = f"grabaciones/{grabacion_id}/audio{extension}"
+    try:
+        almacenamiento.guardar(ruta, contenido, TIPOS_DE_AUDIO[extension])
+    except almacenamiento.AlmacenamientoNoDisponible as error:
+        raise AudioNoGuardado("No pudimos guardar el audio. Inténtalo de nuevo.") from error
+    try:
+        repositorio.crear(grabacion_id, invitado_id, duracion_segundos, ruta, cuerpo, ETAPAS)
+    except repositorio.YaExiste as error:
+        _borrar_audio(ruta)
+        raise YaTieneGrabacion(
+            "Como invitado puedes hacer una sola grabación. Crea una cuenta para seguir."
+        ) from error
+    except Exception:
+        _borrar_audio(ruta)
+        raise
+    return grabacion_id
+
+
+def analizar(grabacion_id: UUID, contenido: bytes, nombre: str) -> None:
+    """Corre después de responder 202. Si un análisis falla, queda en error (RN-25)."""
+    try:
+        palabras = _transcribir(grabacion_id, contenido, nombre)
+        if palabras is None:
+            repositorio.fallar_etapa(
+                grabacion_id, "velocidad", "Sin transcripción no hay velocidad."
+            )
+            repositorio.terminar(grabacion_id, "error")
+            return
+        _medir_velocidad(grabacion_id, palabras)
+        repositorio.terminar(grabacion_id, "listo")
+    except Exception:
+        # Por ejemplo, la base dejó de responder a mitad del análisis.
+        registro.exception("Falló el análisis de la grabación %s", grabacion_id)
+        try:
+            repositorio.terminar(grabacion_id, "error")
+        except Exception:
+            registro.exception("No se pudo marcar en error la grabación %s", grabacion_id)
+
+
+def obtener(token: str | None, grabacion_id: str) -> dict:
+    """Estado, análisis e informe de una grabación del invitado de esa cookie."""
+    invitado_id = invitados.reconocer(token)
+    if invitado_id is None:
+        raise SinSesion("Acepta el aviso de voz y cámara para empezar.")
+    try:
+        grabacion = repositorio.buscar_de_invitado(UUID(grabacion_id), invitado_id)
+    except ValueError:
+        grabacion = None
+    if grabacion is None:
+        # Igual si no existe o si es de otra persona, para no revelar grabaciones ajenas.
+        raise NoEncontrada("No encontramos esa grabación.")
+    return {
+        "id": str(grabacion["id"]),
+        "estado": grabacion["estado"],
+        "duracion_segundos": grabacion["duracion_segundos"],
+        "creado_en": grabacion["creado_en"].astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "etapas": [dict(etapa) for etapa in grabacion["etapas"]],
+        "informe": _informe(grabacion) if grabacion["estado"] == "listo" else None,
+    }
+
+
+def _validar_audio(contenido: bytes, nombre: str) -> str:
+    extension = Path(nombre or "").suffix.lower()
+    if extension not in TIPOS_DE_AUDIO:
+        raise FormatoNoAdmitido("Formato de audio no admitido.")
+    if len(contenido) > transcripcion.TAMANO_MAXIMO:
+        raise AudioDemasiadoGrande("El audio pesa más de 25 MB.")
+    if not contenido:
+        raise DatosNoValidos("El audio está vacío.")
+    return extension
+
+
+def _leer_datos_cuerpo(texto: str | None) -> dict | None:
+    """Los datos de movimiento que calcula el navegador, como objeto JSON. Nunca video."""
+    if not texto:
+        return None
+    try:
+        datos = json.loads(texto)
+    except ValueError:
+        datos = None
+    if not isinstance(datos, dict):
+        raise DatosNoValidos("datos_cuerpo debe ser un objeto JSON.")
+    return datos
+
+
+def _transcribir(grabacion_id: UUID, contenido: bytes, nombre: str) -> list[dict] | None:
+    repositorio.empezar_etapa(grabacion_id, "transcripcion")
+    try:
+        resultado = transcripcion.transcribir(contenido, nombre)
+    except Exception as error:
+        registro.warning("Transcripción fallida en %s: %s", grabacion_id, error)
+        repositorio.fallar_etapa(grabacion_id, "transcripcion", str(error))
+        return None
+    repositorio.terminar_etapa(
+        grabacion_id,
+        "transcripcion",
+        None,
+        {"texto": resultado.texto, "palabras": resultado.palabras},
+    )
+    return resultado.palabras
+
+
+def _medir_velocidad(grabacion_id: UUID, palabras: list[dict]) -> None:
+    repositorio.empezar_etapa(grabacion_id, "velocidad")
+    try:
+        resultado = velocidad.analizar_velocidad(palabras)
+    except Exception as error:
+        registro.warning("Velocidad fallida en %s: %s", grabacion_id, error)
+        repositorio.fallar_etapa(grabacion_id, "velocidad", str(error))
+        return
+    repositorio.terminar_etapa(grabacion_id, "velocidad", resultado.puntaje, asdict(resultado))
+
+
+def _informe(grabacion: dict) -> dict | None:
+    """Nota general con los análisis que tienen puntaje (HSM-38) y sus mensajes."""
+    etapas = [e for e in grabacion["etapas"] if e["estado"] == "listo"]
+    nota_general = nota.calcular_nota({e["tipo"]: e["puntaje"] for e in etapas})
+    if nota_general is None:
+        return None
+    recomendaciones = [
+        e["resultado"]["mensaje"] for e in etapas if (e["resultado"] or {}).get("mensaje")
+    ]
+    return {"nota_general": nota_general, "recomendaciones": recomendaciones}
+
+
+def _borrar_audio(ruta: str) -> None:
+    try:
+        almacenamiento.borrar(ruta)
+    except almacenamiento.AlmacenamientoNoDisponible:
+        registro.exception("Quedó un audio sin grabación: %s", ruta)

@@ -38,6 +38,8 @@ env/
 
 # --- Audios de prueba ---
 *.wav
+# Audios guardados en local cuando no hay Supabase Storage
+.audios/
 *.mp3
 *.m4a
 *.ogg
