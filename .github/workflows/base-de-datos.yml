@@ -1,0 +1,68 @@
+name: Base de datos
+
+# Levanta la base con el mismo docker-compose.yml del equipo, aplica las migraciones
+# desde cero y pasa las pruebas de reglas (HSM-32). Ver supabase/README.md.
+
+on:
+  pull_request:
+    branches: [main, test, develop]
+    paths:
+      - "supabase/**"
+      - "docker-compose.yml"
+      - ".github/workflows/base-de-datos.yml"
+  push:
+    branches: [main, test, develop]
+    paths:
+      - "supabase/**"
+      - "docker-compose.yml"
+      - ".github/workflows/base-de-datos.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: base-de-datos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migraciones:
+    name: Migraciones y reglas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nombres de las migraciones
+        run: |
+          mal=0
+          for f in supabase/migrations/*; do
+            if ! basename "$f" | grep -Eq '^[0-9]{4}_[a-z0-9_]+\.sql$'; then
+              echo "::error file=$f::El nombre debe ser 0001_descripcion.sql (4 cifras, minúsculas y guion bajo)"
+              mal=1
+            fi
+          done
+          repetidos=$(find supabase/migrations -name '*.sql' -printf '%f\n' | cut -c1-4 | sort | uniq -d)
+          if [ -n "$repetidos" ]; then
+            echo "::error::Hay dos migraciones con el mismo número: $repetidos"
+            mal=1
+          fi
+          exit $mal
+
+      - name: Levantar la base y aplicar las migraciones
+        run: |
+          if ! docker compose up -d --wait; then
+            docker compose logs db
+            exit 1
+          fi
+          # Un error en una migración deja la base sin crear: se ve en el registro.
+          if docker compose logs db | grep -E 'ERROR|FATAL'; then
+            echo "::error::Una migración falló. Revisa el registro de arriba."
+            exit 1
+          fi
+
+      - name: Pruebas de reglas
+        run: docker compose exec -T db psql -U hsm -d hsm -q -v ON_ERROR_STOP=1 -f /pruebas/reglas.sql
+
+      - name: Tablas creadas
+        if: always()
+        run: docker compose exec -T db psql -U hsm -d hsm -c '\dt'
