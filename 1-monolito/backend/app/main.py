@@ -9,7 +9,7 @@ from psycopg import OperationalError
 from psycopg_pool import PoolTimeout
 
 from app.repositorios.conexion import SinBaseDeDatos
-from app.rutas import consentimientos, salud
+from app.rutas import consentimientos, grabaciones, salud
 
 CARPETA_FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -27,6 +27,7 @@ def base_no_disponible(_: Request, error: Exception) -> JSONResponse:
 # Rutas de la API (siempre bajo /api)
 app.include_router(salud.router, prefix="/api")
 app.include_router(consentimientos.router, prefix="/api")
+app.include_router(grabaciones.router, prefix="/api")
 
 # Frontend compilado (npm run build). Se monta al final para no tapar /api.
 if CARPETA_FRONTEND.is_dir():

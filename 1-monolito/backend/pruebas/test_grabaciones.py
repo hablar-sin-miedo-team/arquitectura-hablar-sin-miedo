@@ -1,0 +1,237 @@
+"""Rutas y reglas de las grabaciones, sin base, sin Storage y sin Groq (todo falso)."""
+
+import json
+from datetime import UTC, datetime
+
+import pytest
+from fastapi.testclient import TestClient
+from psycopg import OperationalError
+
+from app.integraciones import almacenamiento, groq_whisper
+from app.main import app
+from app.repositorios import grabaciones as repositorio
+from app.servicios import consentimiento, invitados, transcripcion, velocidad
+
+SESIONES = {"token-ana": "invitado-ana", "token-beto": "invitado-beto"}
+# 60 palabras en 30 segundos, sin silencios: 120 por minuto, ritmo ideal.
+PALABRAS = [{"word": f"palabra{i}", "start": i * 0.5, "end": i * 0.5 + 0.4} for i in range(60)]
+
+
+class Falsos:
+    """Hace de repositorio de grabaciones, de Storage y de Groq."""
+
+    def __init__(self):
+        self.grabaciones: dict = {}
+        self.audios: dict = {}
+        self.aceptado = True
+        self.error_de_transcripcion: Exception | None = None
+
+    # --- repositorio ---
+    def invitado_tiene_grabacion(self, invitado_id):
+        return any(g["invitado_id"] == invitado_id for g in self.grabaciones.values())
+
+    def crear(self, grabacion_id, invitado_id, duracion, ruta, datos_cuerpo, etapas):
+        if self.invitado_tiene_grabacion(invitado_id):
+            raise repositorio.YaExiste
+        self.grabaciones[grabacion_id] = {
+            "id": grabacion_id,
+            "invitado_id": invitado_id,
+            "estado": "procesando",
+            "duracion_segundos": duracion,
+            "ruta_audio": ruta,
+            "datos_cuerpo": datos_cuerpo,
+            "creado_en": datetime(2026, 12, 27, 15, 4, 5, tzinfo=UTC),
+            "etapas": {
+                t: {"tipo": t, "estado": "pendiente", "puntaje": None, "resultado": None}
+                for t in etapas
+            },
+        }
+
+    def buscar_de_invitado(self, grabacion_id, invitado_id):
+        grabacion = self.grabaciones.get(grabacion_id)
+        if grabacion is None or grabacion["invitado_id"] != invitado_id:
+            return None
+        return {**grabacion, "etapas": [dict(e) for e in grabacion["etapas"].values()]}
+
+    def empezar_etapa(self, grabacion_id, tipo):
+        self.grabaciones[grabacion_id]["etapas"][tipo]["estado"] = "procesando"
+
+    def terminar_etapa(self, grabacion_id, tipo, puntaje, resultado):
+        # Ida y vuelta por JSON, como hace la columna jsonb.
+        self.grabaciones[grabacion_id]["etapas"][tipo].update(
+            estado="listo", puntaje=puntaje, resultado=json.loads(json.dumps(resultado))
+        )
+
+    def fallar_etapa(self, grabacion_id, tipo, error):
+        self.grabaciones[grabacion_id]["etapas"][tipo]["estado"] = "error"
+
+    def terminar(self, grabacion_id, estado):
+        self.grabaciones[grabacion_id]["estado"] = estado
+
+    # --- Storage y Groq ---
+    def guardar(self, ruta, contenido, tipo_contenido):
+        self.audios[ruta] = (contenido, tipo_contenido)
+
+    def borrar(self, ruta):
+        self.audios.pop(ruta, None)
+
+    def transcribir(self, contenido, nombre):
+        if self.error_de_transcripcion:
+            raise self.error_de_transcripcion
+        return transcripcion.Transcripcion(texto="Buenos días a todos.", palabras=PALABRAS)
+
+
+@pytest.fixture
+def falsos(monkeypatch):
+    f = Falsos()
+    for nombre in (
+        "invitado_tiene_grabacion",
+        "crear",
+        "buscar_de_invitado",
+        "empezar_etapa",
+        "terminar_etapa",
+        "fallar_etapa",
+        "terminar",
+    ):
+        monkeypatch.setattr(repositorio, nombre, getattr(f, nombre))
+    monkeypatch.setattr(almacenamiento, "guardar", f.guardar)
+    monkeypatch.setattr(almacenamiento, "borrar", f.borrar)
+    monkeypatch.setattr(transcripcion, "transcribir", f.transcribir)
+    monkeypatch.setattr(invitados, "reconocer", SESIONES.get)
+    monkeypatch.setattr(consentimiento, "acepto", lambda token: f.aceptado and token in SESIONES)
+    return f
+
+
+def cliente(token: str | None = "token-ana") -> TestClient:
+    return TestClient(app, cookies={"invitado": token} if token else None)
+
+
+def subir(c: TestClient, contenido=b"audio-de-prueba", nombre="expo.webm", **campos):
+    datos = {"duracion_segundos": "30", **campos}
+    return c.post(
+        "/api/grabaciones", files={"audio": (nombre, contenido, "audio/webm")}, data=datos
+    )
+
+
+def test_guarda_el_audio_y_responde_202(falsos):
+    respuesta = subir(cliente())
+
+    assert respuesta.status_code == 202
+    cuerpo = respuesta.json()
+    assert cuerpo["estado"] == "procesando"
+    assert falsos.audios == {
+        f"grabaciones/{cuerpo['id']}/audio.webm": (b"audio-de-prueba", "audio/webm")
+    }
+
+
+def test_analiza_transcripcion_y_velocidad(falsos):
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+
+    respuesta = c.get(f"/api/grabaciones/{grabacion_id}")
+
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert cuerpo["estado"] == "listo"
+    assert cuerpo["duracion_segundos"] == 30
+    assert cuerpo["creado_en"] == "2026-12-27T15:04:05Z"
+    transcrito, ritmo = cuerpo["etapas"]
+    assert transcrito["tipo"] == "transcripcion" and transcrito["estado"] == "listo"
+    assert transcrito["puntaje"] is None
+    assert transcrito["resultado"]["texto"] == "Buenos días a todos."
+    assert ritmo["tipo"] == "velocidad" and ritmo["estado"] == "listo"
+    assert ritmo["resultado"]["categoria"] == "ideal"
+    assert ritmo["puntaje"] == 100
+    assert cuerpo["informe"] == {
+        "nota_general": 100,
+        "recomendaciones": [velocidad.MENSAJES["ideal"]],
+    }
+
+
+def test_si_falla_la_transcripcion_la_grabacion_queda_en_error(falsos):
+    falsos.error_de_transcripcion = groq_whisper.ErrorTranscripcion("Groq no respondió")
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    assert cuerpo["estado"] == "error"
+    assert [e["estado"] for e in cuerpo["etapas"]] == ["error", "error"]
+    assert cuerpo["informe"] is None
+
+
+@pytest.mark.parametrize("token", [None, "token-inventado"])
+def test_sin_sesion_responde_401(falsos, token):
+    assert subir(cliente(token)).status_code == 401
+    assert cliente(token).get("/api/grabaciones/cualquiera").status_code == 401
+
+
+def test_sin_consentimiento_vigente_responde_403(falsos):
+    falsos.aceptado = False
+
+    respuesta = subir(cliente())
+
+    assert respuesta.status_code == 403
+    assert respuesta.json()["detail"] == "Falta aceptar el uso de la voz y de la cámara."
+
+
+def test_un_invitado_graba_una_sola_vez(falsos):
+    c = cliente()
+    subir(c)
+
+    respuesta = subir(c)
+
+    assert respuesta.status_code == 409
+    assert len(falsos.grabaciones) == 1 and len(falsos.audios) == 1
+
+
+@pytest.mark.parametrize(
+    ("contenido", "nombre", "campos", "codigo"),
+    [
+        (b"x" * 11, "expo.webm", {}, 413),
+        (b"audio", "expo.txt", {}, 415),
+        (b"audio", "expo.webm", {"duracion_segundos": "301"}, 422),
+        (b"audio", "expo.webm", {"datos_cuerpo": "no es json"}, 422),
+    ],
+)
+def test_rechaza_lo_que_no_cumple_las_reglas(
+    falsos, monkeypatch, contenido, nombre, campos, codigo
+):
+    monkeypatch.setattr(transcripcion, "TAMANO_MAXIMO", 10)
+
+    assert subir(cliente(), contenido, nombre, **campos).status_code == codigo
+    assert falsos.grabaciones == {} and falsos.audios == {}
+
+
+def test_si_storage_falla_responde_503_y_no_crea_nada(falsos, monkeypatch):
+    def fallar(*_):
+        raise almacenamiento.AlmacenamientoNoDisponible("caído")
+
+    monkeypatch.setattr(almacenamiento, "guardar", fallar)
+
+    respuesta = subir(cliente())
+
+    assert respuesta.status_code == 503
+    assert falsos.grabaciones == {}
+
+
+@pytest.mark.parametrize(
+    ("error", "codigo"), [(repositorio.YaExiste(), 409), (OperationalError("caída"), 503)]
+)
+def test_si_la_base_falla_al_crear_se_borra_el_audio(falsos, monkeypatch, error, codigo):
+    def fallar(*_):
+        raise error
+
+    monkeypatch.setattr(repositorio, "crear", fallar)
+
+    assert subir(cliente()).status_code == codigo
+    assert falsos.audios == {}
+
+
+def test_no_se_ve_la_grabacion_de_otro_invitado(falsos):
+    grabacion_id = subir(cliente("token-beto")).json()["id"]
+
+    respuesta = cliente("token-ana").get(f"/api/grabaciones/{grabacion_id}")
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["detail"] == "No encontramos esa grabación."

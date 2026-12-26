@@ -12,3 +12,6 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 HF_TOKEN = os.getenv("HF_TOKEN", "")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+# Supabase Storage, para los audios. Sin ellas, se guardan en 1-monolito/backend/.audios/
+SUPABASE_URL = os.getenv("SUPABASE_URL", "")
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "")

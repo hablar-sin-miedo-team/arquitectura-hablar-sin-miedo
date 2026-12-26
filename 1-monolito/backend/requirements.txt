@@ -4,6 +4,7 @@ python-dotenv==1.2.4
 httpx2==2.18.1
 psycopg[binary]==3.3.11
 psycopg-pool==3.3.4
+python-multipart==0.0.37
 
 # Pruebas
 pytest==9.2.0
