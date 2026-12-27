@@ -1,6 +1,6 @@
 # ADR-0013: Arquitectura hexagonal (puertos y adaptadores)
 
-- **Estado:** propuesta
+- **Estado:** aceptada
 - **Fecha:** 2026-12-22
 - **Carpeta(s) afectadas:** 3-hexagonal
 

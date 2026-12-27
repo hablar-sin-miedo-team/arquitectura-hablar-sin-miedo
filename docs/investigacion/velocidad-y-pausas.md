@@ -1,4 +1,4 @@
-# Velocidad al hablar y pausas (HSM-34, versión 1)
+# Velocidad al hablar y pausas (HSM-34, versión 2)
 
 Rangos que usa `1-monolito/backend/app/servicios/velocidad.py`. Son constantes al inicio
 del archivo, así que se pueden ajustar sin tocar la lógica.
@@ -27,6 +27,12 @@ del archivo, así que se pueden ajustar sin tocar la lógica.
 | `normal`    | 0.5 a 2 s                |
 | `larga`     | más de 2 s y hasta 3 s   |
 | `muy_larga` | más de 3 s               |
+
+## Puntaje
+
+El análisis devuelve `puntaje`, un entero de 0 a 100, para la nota general. Las reglas están en el
+[ADR-0010](../arquitectura/adr/0010-pesos-de-la-nota.md). El medio punto sube: 97.5 da 98.
+Con la categoría `sin_datos` no hay puntaje.
 
 ## Fuentes
 
