@@ -74,8 +74,9 @@ y recibe un informe por partes con una nota general, recomendaciones y preguntas
 ## Arquitectura y ramas
 El diseño del dominio sigue DDD. La primera versión es un monolito ordenado por capas
 (`rutas`, `servicios`, `repositorios`, `modelos` e `integraciones`). Mientras se desarrolla,
-el proyecto pasa por varias arquitecturas (monolito, monolito modular, microservicios y una
-cuarta), una después de otra. Cada una vive en su propia **carpeta numerada** dentro de
+el proyecto pasa por cuatro arquitecturas (monolito, monolito modular, hexagonal y
+microservicios), una después de otra, según el
+[plan de migraciones](docs/arquitectura/plan-migraciones.md). Cada una vive en su propia **carpeta numerada** dentro de
 este repositorio, con su `README.md`, su `AGENTS.md` y su propio backend y frontend.
 Las ramas de trabajo `HSM-XX-descripcion` salen de `develop`.
 Ver [docs/arquitectura](docs/arquitectura/README.md), el
