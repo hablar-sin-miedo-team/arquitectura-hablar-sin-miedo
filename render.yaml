@@ -1,5 +1,9 @@
 # Despliegue del monolito en Render (HSM-31). Ver docs/despliegue.md
+# Dos ambientes, cada uno con su rama y su proyecto de Supabase:
+#   dev  -> rama develop -> Supabase «HSM Project»
+#   prod -> rama main    -> Supabase hsm-prod
 services:
+  # dev: lo que se une a develop. https://hablar-sin-miedo.onrender.com
   - type: web
     name: hablar-sin-miedo
     runtime: python
@@ -23,5 +27,42 @@ services:
         sync: false
       - key: HF_TOKEN
         sync: false
+      # Base y Storage de Supabase: cada servicio con los de su propio proyecto
       - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+
+  # prod: lo que llega a main por PR desde test. La app de la beta y de la defensa.
+  - type: web
+    name: hablar-sin-miedo-prod
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: >-
+      cd 1-monolito/frontend && npm ci && npm run build &&
+      cd ../backend && pip install -r requirements.txt
+    startCommand: cd 1-monolito/backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/salud
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: NODE_VERSION
+        value: "24.11.0"
+      # Los valores se escriben a mano en el panel de Render, nunca aquí
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: HF_TOKEN
+        sync: false
+      # Base y Storage de Supabase: cada servicio con los de su propio proyecto
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
         sync: false
