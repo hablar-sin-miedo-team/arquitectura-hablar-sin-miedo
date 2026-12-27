@@ -31,6 +31,9 @@ def _obtener_pool() -> ConnectionPool:
             max_size=5,
             # Si la base no responde en 5 s, la API contesta 503 (ver main.py).
             timeout=5,
+            # Render y Supabase cortan las conexiones inactivas: antes de prestar una,
+            # el pool la prueba y, si está rota, abre otra en vez de responder 503.
+            check=ConnectionPool.check_connection,
             kwargs={"row_factory": dict_row},
             open=True,
         )
