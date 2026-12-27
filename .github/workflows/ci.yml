@@ -45,10 +45,23 @@ jobs:
         env:
           TITULO: ${{ github.event.pull_request.title }}
         run: |
-          if ! echo "$TITULO" | grep -Eq '^HSM-[0-9]+[: ]'; then
+          if ! grep -Eq '^HSM-[0-9]+[: ]' <<< "$TITULO"; then
             echo "::error::El título del PR debe empezar con la clave de Jira, por ejemplo: HSM-13: detectar muletillas"
             exit 1
           fi
+
+  # Revisa que los propios archivos de .github/workflows estén bien escritos.
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: actionlint
+        run: |
+          # Script fijado al commit de la etiqueta v1.7.12 (no a la etiqueta, que puede moverse).
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/scripts/download-actionlint.bash) 1.7.12
+          ./actionlint -color
 
   backend:
     name: Backend
@@ -82,7 +95,7 @@ jobs:
         if: steps.detectar.outputs.hay == 'true'
         working-directory: 1-monolito/backend
         run: |
-          if find . -name "test_*.py" -o -name "*_test.py" | grep -q .; then
+          if [ -n "$(find . -name "test_*.py" -o -name "*_test.py")" ]; then
             pytest -q
           else
             echo "Aún no hay pruebas del backend."
@@ -98,6 +111,24 @@ jobs:
             exit 1
           fi
           echo "Regla de capas OK."
+
+      # Va después de las pruebas: si el estilo falla, las pruebas igual se ven.
+      # Estilo y errores del Python (config en 1-monolito/backend/ruff.toml).
+      - name: Estilo del Python (ruff)
+        if: steps.detectar.outputs.hay == 'true'
+        working-directory: 1-monolito/backend
+        run: |
+          pip install ruff==0.17.8
+          ruff check .
+
+      # Solo avisa: un fallo aquí NO bloquea el PR. Se mira en el resumen del job.
+      - name: Librerías con fallos conocidos (pip-audit, solo avisa)
+        if: steps.detectar.outputs.hay == 'true'
+        continue-on-error: true
+        working-directory: 1-monolito/backend
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r requirements.txt
 
   frontend:
     name: Frontend
@@ -127,15 +158,28 @@ jobs:
         working-directory: 1-monolito/frontend
         run: npm ci
 
+      # Solo avisa: un fallo aquí NO bloquea el PR.
+      - name: Librerías con fallos conocidos (npm audit, solo avisa)
+        if: steps.detectar.outputs.hay == 'true'
+        continue-on-error: true
+        working-directory: 1-monolito/frontend
+        run: npm audit --audit-level=high
+
       - name: Pruebas
         if: steps.detectar.outputs.hay == 'true'
         working-directory: 1-monolito/frontend
         run: npm test --if-present
 
-      - name: Lint
+      # Equivalente a ruff del backend: oxlint (estilo y errores) y tsc (tipos).
+      - name: Lint (oxlint)
         if: steps.detectar.outputs.hay == 'true'
         working-directory: 1-monolito/frontend
         run: npm run lint
+
+      - name: Tipos de TypeScript (tsc)
+        if: steps.detectar.outputs.hay == 'true'
+        working-directory: 1-monolito/frontend
+        run: npx tsc -b
 
       - name: Compilar
         if: steps.detectar.outputs.hay == 'true'
@@ -153,7 +197,7 @@ jobs:
   resultado:
     name: CI
     runs-on: ubuntu-latest
-    needs: [repositorio, backend, frontend]
+    needs: [repositorio, workflows, backend, frontend]
     if: always()
     steps:
       - name: Todos los chequeos pasaron

@@ -1,6 +1,6 @@
 # ADR-0012: Monolito modular
 
-- **Estado:** propuesta
+- **Estado:** aceptada
 - **Fecha:** 2026-12-22
 - **Carpeta(s) afectadas:** 2-modular
 

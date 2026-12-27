@@ -35,7 +35,7 @@ export function Consentimiento() {
     return (
       <section role="status" className="grid justify-items-center gap-(--space-md) text-center">
         <CircleCheck aria-hidden="true" className="text-brand-primary" size={40} />
-        <h1 className="text-heading-h2">Consentimiento registrado</h1>
+        <h1 className="text-heading-h2">Consentimiento aceptado</h1>
         <p className="text-body-medium text-text-secondary">La cámara y el micrófono siguen apagados.</p>
       </section>
     )

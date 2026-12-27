@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.servicios.velocidad import MENSAJES, analizar_velocidad
+from app.servicios.velocidad import MENSAJES, analizar_velocidad, calcular_puntaje
 
 
 def palabras_seguidas(cantidad: int, duracion: float) -> list[dict]:
@@ -101,6 +101,37 @@ def test_cuenta_pausas_por_tipo():
 
     assert [p.tipo for p in resultado.pausas] == ["normal", "larga", "muy_larga", "normal"]
     assert resultado.pausas_por_tipo == {"normal": 2, "larga": 1, "muy_larga": 1}
+
+
+# --- Puntaje (ADR-0010) ---
+
+
+@pytest.mark.parametrize(
+    ("ppm", "puntaje"), [(130, 100), (99, 85), (160, 85), (200, 70)]
+)
+def test_puntaje_sin_pausas_largas(ppm, puntaje):
+    # Sin pausas largas, las pausas valen 100 y se promedian con la velocidad.
+    assert analizar_velocidad(palabras_seguidas(ppm, 60.0)).puntaje == puntaje
+
+
+@pytest.mark.parametrize(
+    ("largas", "muy_largas", "puntaje"),
+    [
+        (0, 0, 100),
+        (1, 0, 98),  # promedio de 100 y 95 = 97.5, sube a 98
+        (0, 1, 95),
+        (2, 1, 90),
+        (0, 10, 50),
+        (5, 20, 50),  # las pausas no bajan de 0
+    ],
+)
+def test_las_pausas_largas_descuentan(largas, muy_largas, puntaje):
+    pausas = {"normal": 7, "larga": largas, "muy_larga": muy_largas}
+    assert calcular_puntaje("ideal", pausas) == puntaje
+
+
+def test_sin_palabras_no_hay_puntaje():
+    assert analizar_velocidad([]).puntaje is None
 
 
 # --- Casos especiales ---
