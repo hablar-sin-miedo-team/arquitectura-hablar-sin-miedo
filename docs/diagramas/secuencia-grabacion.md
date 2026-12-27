@@ -7,10 +7,10 @@ sequenceDiagram
     participant R as rutas
     participant S as servicios
     participant D as repositorios
+    participant ST as Storage
     participant G as Groq
 
     P->>N: Abre la app
-    N->>R: POST /api/invitados
     P->>N: Acepta el aviso
     N->>R: POST /api/consentimientos
     R->>S: registrar consentimiento
@@ -19,7 +19,8 @@ sequenceDiagram
     Note over N: El video no sale del dispositivo
     N->>R: POST /api/grabaciones (audio y datos del cuerpo)
     R->>S: crear grabación
-    S->>D: guardar audio, estado "procesando"
+    S->>ST: guardar audio
+    S->>D: guardar grabación, estado "procesando"
     R-->>N: id de la grabación
     S->>G: transcribir (palabras con su hora)
     S->>S: velocidad, muletillas, tono, cuerpo
