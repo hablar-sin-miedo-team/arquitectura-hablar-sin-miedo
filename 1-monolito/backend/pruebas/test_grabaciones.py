@@ -27,11 +27,22 @@ class Falsos:
         self.error_de_transcripcion: Exception | None = None
 
     # --- repositorio ---
-    def invitado_tiene_grabacion(self, invitado_id):
-        return any(g["invitado_id"] == invitado_id for g in self.grabaciones.values())
+    def grabacion_de_invitado(self, invitado_id):
+        for g in self.grabaciones.values():
+            if g["invitado_id"] == invitado_id:
+                return {
+                    "id": g["id"],
+                    "estado": g["estado"],
+                    "ruta_audio": g["ruta_audio"],
+                    "atascada": g.get("atascada", False),
+                }
+        return None
 
-    def crear(self, grabacion_id, invitado_id, duracion, ruta, datos_cuerpo, etapas):
-        if self.invitado_tiene_grabacion(invitado_id):
+    def crear(
+        self, grabacion_id, invitado_id, duracion, ruta, datos_cuerpo, etapas, reemplaza=None
+    ):
+        self.grabaciones.pop(reemplaza, None)
+        if self.grabacion_de_invitado(invitado_id):
             raise repositorio.YaExiste
         self.grabaciones[grabacion_id] = {
             "id": grabacion_id,
@@ -85,7 +96,7 @@ class Falsos:
 def falsos(monkeypatch):
     f = Falsos()
     for nombre in (
-        "invitado_tiene_grabacion",
+        "grabacion_de_invitado",
         "crear",
         "buscar_de_invitado",
         "empezar_etapa",
@@ -175,6 +186,33 @@ def test_sin_consentimiento_vigente_responde_403(falsos):
     assert respuesta.json()["detail"] == "Falta aceptar el uso de la voz y de la cámara."
 
 
+def test_si_el_analisis_fallo_puede_volver_a_grabar(falsos):
+    falsos.error_de_transcripcion = groq_whisper.ErrorTranscripcion("Groq no respondió")
+    c = cliente()
+    primera = subir(c).json()["id"]
+    falsos.error_de_transcripcion = None
+
+    respuesta = subir(c)
+
+    assert respuesta.status_code == 202
+    nueva = respuesta.json()["id"]
+    # La nueva reemplaza a la fallida: sigue habiendo una sola grabación y un solo audio.
+    assert nueva != primera
+    assert [str(g) for g in falsos.grabaciones] == [nueva]
+    assert list(falsos.audios) == [f"grabaciones/{nueva}/audio.webm"]
+    assert c.get(f"/api/grabaciones/{primera}").status_code == 404
+
+
+def test_si_quedo_atascada_en_procesando_puede_volver_a_grabar(falsos):
+    c = cliente()
+    subir(c)
+    grabacion = next(iter(falsos.grabaciones.values()))
+    grabacion.update(estado="procesando", atascada=True)
+
+    assert subir(c).status_code == 202
+    assert len(falsos.grabaciones) == 1
+
+
 def test_un_invitado_graba_una_sola_vez(falsos):
     c = cliente()
     subir(c)
@@ -204,7 +242,7 @@ def test_rechaza_lo_que_no_cumple_las_reglas(
 
 
 def test_si_storage_falla_responde_503_y_no_crea_nada(falsos, monkeypatch):
-    def fallar(*_):
+    def fallar(*_, **__):
         raise almacenamiento.AlmacenamientoNoDisponible("caído")
 
     monkeypatch.setattr(almacenamiento, "guardar", fallar)
@@ -219,7 +257,7 @@ def test_si_storage_falla_responde_503_y_no_crea_nada(falsos, monkeypatch):
     ("error", "codigo"), [(repositorio.YaExiste(), 409), (OperationalError("caída"), 503)]
 )
 def test_si_la_base_falla_al_crear_se_borra_el_audio(falsos, monkeypatch, error, codigo):
-    def fallar(*_):
+    def fallar(*_, **__):
         raise error
 
     monkeypatch.setattr(repositorio, "crear", fallar)

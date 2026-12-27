@@ -88,6 +88,7 @@ def crear(
     Reglas:
     1. Hace falta la cookie de invitado (401) y haber aceptado el aviso vigente (403, RN-08).
     2. Un invitado no puede comparar con un documento (403) y graba una sola vez (409, RN-02).
+       Si su análisis falló o se quedó atascado, puede repetirla: la nueva reemplaza a la otra.
     3. El audio pesa hasta 25 MB (413), en un formato que acepta Groq (415).
     4. La duración va de 1 a 300 segundos (422, RN-12). Nunca se guarda video (RN-10).
     5. Si algo falla después de subir el audio, el audio se borra: no queda nada a medias.
@@ -103,7 +104,8 @@ def crear(
     if not 1 <= duracion_segundos <= DURACION_MAXIMA:
         raise DatosNoValidos("La grabación debe durar entre 1 segundo y 5 minutos.")
     cuerpo = _leer_datos_cuerpo(datos_cuerpo)
-    if repositorio.invitado_tiene_grabacion(invitado_id):
+    anterior = repositorio.grabacion_de_invitado(invitado_id)
+    if anterior is not None and not _se_puede_repetir(anterior):
         raise YaTieneGrabacion(
             "Como invitado puedes hacer una sola grabación. Crea una cuenta para seguir."
         )
@@ -115,7 +117,15 @@ def crear(
     except almacenamiento.AlmacenamientoNoDisponible as error:
         raise AudioNoGuardado("No pudimos guardar el audio. Inténtalo de nuevo.") from error
     try:
-        repositorio.crear(grabacion_id, invitado_id, duracion_segundos, ruta, cuerpo, ETAPAS)
+        repositorio.crear(
+            grabacion_id,
+            invitado_id,
+            duracion_segundos,
+            ruta,
+            cuerpo,
+            ETAPAS,
+            reemplaza=anterior["id"] if anterior else None,
+        )
     except repositorio.YaExiste as error:
         _borrar_audio(ruta)
         raise YaTieneGrabacion(
@@ -124,6 +134,8 @@ def crear(
     except Exception:
         _borrar_audio(ruta)
         raise
+    if anterior is not None and anterior["ruta_audio"]:
+        _borrar_audio(anterior["ruta_audio"])
     return grabacion_id
 
 
@@ -168,6 +180,11 @@ def obtener(token: str | None, grabacion_id: str) -> dict:
         "etapas": [dict(etapa) for etapa in grabacion["etapas"]],
         "informe": _informe(grabacion) if grabacion["estado"] == "listo" else None,
     }
+
+
+def _se_puede_repetir(anterior: dict) -> bool:
+    """El invitado no pierde su único intento por un fallo nuestro o de Groq."""
+    return anterior["estado"] == "error" or anterior["atascada"]
 
 
 def _validar_audio(contenido: bytes, nombre: str) -> str:

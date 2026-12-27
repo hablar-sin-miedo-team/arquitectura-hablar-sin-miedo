@@ -22,17 +22,25 @@ ORDEN_ETAPAS = [
 ]
 
 
+# Una grabación que sigue en procesando después de esto se da por atascada: el análisis
+# de 5 minutos de audio tarda menos de 1 (por ejemplo, Render reinició a la mitad).
+MINUTOS_PARA_ATASCADA = 10
+
+
 class YaExiste(Exception):
     """El invitado ya tiene su grabación (RN-02)."""
 
 
-def invitado_tiene_grabacion(invitado_id: UUID) -> bool:
+def grabacion_de_invitado(invitado_id: UUID) -> dict | None:
+    """La grabación del invitado (tiene una como mucho), con su estado y si está atascada."""
     with conexion() as con:
-        fila = con.execute(
-            "select exists (select 1 from grabaciones where invitado_id = %s) as hay",
-            (invitado_id,),
+        return con.execute(
+            "select id, estado, ruta_audio,"
+            " (estado = 'procesando'"
+            "  and actualizado_en < now() - make_interval(mins => %s)) as atascada"
+            " from grabaciones where invitado_id = %s",
+            (MINUTOS_PARA_ATASCADA, invitado_id),
         ).fetchone()
-    return fila["hay"]
 
 
 def crear(
@@ -42,10 +50,19 @@ def crear(
     ruta_audio: str,
     datos_cuerpo: dict | None,
     etapas: list[str],
+    reemplaza: UUID | None = None,
 ) -> None:
-    """Crea la grabación, con el audio ya subido, y sus etapas pendientes. Todo o nada."""
+    """Crea la grabación, con el audio ya subido, y sus etapas pendientes. Todo o nada.
+
+    Con reemplaza, en el mismo paso borra esa grabación anterior del invitado (y sus etapas).
+    """
     try:
         with conexion() as con:
+            if reemplaza is not None:
+                con.execute(
+                    "delete from grabaciones where id = %s and invitado_id = %s",
+                    (reemplaza, invitado_id),
+                )
             con.execute(
                 "insert into grabaciones"
                 " (id, invitado_id, estado, duracion_segundos, ruta_audio, datos_cuerpo)"
