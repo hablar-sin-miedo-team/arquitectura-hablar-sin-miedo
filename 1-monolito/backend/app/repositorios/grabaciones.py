@@ -129,6 +129,15 @@ def fallar_etapa(grabacion_id: UUID, tipo: str, error: str) -> None:
         )
 
 
+def guardar_duracion(grabacion_id: UUID, duracion_segundos: int) -> None:
+    """Cambia la duración que mandó el navegador por la real del audio (RN-12)."""
+    with conexion() as con:
+        con.execute(
+            "update grabaciones set duracion_segundos = %s where id = %s",
+            (duracion_segundos, grabacion_id),
+        )
+
+
 def terminar(grabacion_id: UUID, estado: str) -> None:
     """Pone la grabación en listo o error cuando ya no queda ninguna etapa por hacer."""
     with conexion() as con:

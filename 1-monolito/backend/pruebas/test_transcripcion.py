@@ -10,6 +10,7 @@ RESPUESTA_GROQ = {
         {"word": "Eh,", "start": 0.0, "end": 0.3},
         {"word": "hola", "start": 0.9, "end": 1.2},
     ],
+    "duration": 1.25,
 }
 
 
@@ -32,6 +33,15 @@ def test_devuelve_texto_y_palabras_con_hora():
 
     assert resultado.texto == "Eh, hola a todos."
     assert resultado.palabras == RESPUESTA_GROQ["words"]
+    assert resultado.duracion == 1.25
+
+
+def test_sin_duracion_en_la_respuesta_queda_vacia():
+    cuerpo = {k: v for k, v in RESPUESTA_GROQ.items() if k != "duration"}
+
+    resultado = transcripcion.transcribir(b"audio", "a.webm", cliente_falso(200, cuerpo))
+
+    assert resultado.duracion is None
 
 
 def test_pide_espanol_y_hora_por_palabra():

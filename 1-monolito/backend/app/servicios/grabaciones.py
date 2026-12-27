@@ -19,6 +19,10 @@ from app.servicios import consentimiento, invitados, nota, transcripcion, veloci
 registro = logging.getLogger(__name__)
 
 DURACION_MAXIMA = 300  # segundos (RN-12)
+# Lo que se tolera de más en la duración real: el navegador corta a los 05:00, pero el
+# audio puede durar unas décimas más.
+MARGEN_DE_DURACION = 5
+MOTIVO_DEMASIADO_LARGA = "La grabación dura más de 5 minutos."
 ETAPAS = ["transcripcion", "velocidad"]
 # Tipo de cada formato, el mismo que acepta el bucket audios (migración 0001).
 TIPOS_DE_AUDIO = {
@@ -219,6 +223,14 @@ def _transcribir(grabacion_id: UUID, contenido: bytes, nombre: str) -> list[dict
         registro.warning("Transcripción fallida en %s: %s", grabacion_id, error)
         repositorio.fallar_etapa(grabacion_id, "transcripcion", str(error))
         return None
+    if resultado.duracion is not None:
+        # La duración que manda el navegador no es de fiar: vale la del audio (RN-12).
+        if resultado.duracion > DURACION_MAXIMA + MARGEN_DE_DURACION:
+            registro.warning("Audio de %s s en %s", resultado.duracion, grabacion_id)
+            repositorio.fallar_etapa(grabacion_id, "transcripcion", MOTIVO_DEMASIADO_LARGA)
+            return None
+        real = min(max(round(resultado.duracion), 1), DURACION_MAXIMA)
+        repositorio.guardar_duracion(grabacion_id, real)
     repositorio.terminar_etapa(
         grabacion_id,
         "transcripcion",
