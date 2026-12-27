@@ -3,6 +3,9 @@
 El SQL de verdad se prueba en pruebas/base/test_repositorio_invitados.py.
 """
 
+import threading
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -47,6 +50,7 @@ def falso(monkeypatch):
     for nombre in ("crear", "buscar_vigente", "guardar_consentimientos", "acepto"):
         monkeypatch.setattr(repositorio, nombre, getattr(repo, nombre))
     monkeypatch.setattr(limites, "_creados", {})  # cada prueba empieza sin invitados contados
+    monkeypatch.setattr(limites, "INVITADOS_POR_HORA", 5)  # en producción, 50 (config)
     cliente.cookies.clear()
     return repo
 
@@ -146,7 +150,7 @@ def test_si_la_base_no_responde_contesta_503(monkeypatch):
     assert respuesta.json() == {"detail": "La base de datos no responde."}
 
 
-def test_desde_una_conexion_se_crean_5_invitados_por_hora(falso):
+def test_desde_una_conexion_hay_un_maximo_de_invitados_por_hora(falso):
     for _ in range(limites.INVITADOS_POR_HORA):
         assert _aceptar().status_code == 200
 
@@ -199,3 +203,30 @@ def test_si_falla_la_base_no_gasta_el_cupo(falso, monkeypatch):
     monkeypatch.setattr(repositorio, "crear", falso.crear)
 
     assert _aceptar().status_code == 200
+
+
+def test_muchas_peticiones_a_la_vez_no_se_saltan_el_limite(falso, monkeypatch):
+    crear_de_verdad = falso.crear
+
+    def crear_lento(*argumentos):
+        time.sleep(0.05)  # como la base: mientras tanto llegan las demás peticiones
+        return crear_de_verdad(*argumentos)
+
+    monkeypatch.setattr(repositorio, "crear", crear_lento)
+    resultados = []
+
+    def aceptar():
+        try:
+            consentimiento.aceptar(True, True, None, "1.1.1.1")
+            resultados.append("creado")
+        except limites.DemasiadosInvitados:
+            resultados.append("429")
+
+    hilos = [threading.Thread(target=aceptar) for _ in range(30)]
+    for hilo in hilos:
+        hilo.start()
+    for hilo in hilos:
+        hilo.join()
+
+    assert resultados.count("creado") == limites.INVITADOS_POR_HORA
+    assert len(falso.invitados) == limites.INVITADOS_POR_HORA

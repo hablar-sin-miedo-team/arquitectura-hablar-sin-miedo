@@ -19,18 +19,21 @@ def aceptar(voz: bool, camara: bool, token: str | None = None, conexion: str = "
     2. Si la cookie es de un invitado que no venció, se conserva el mismo invitado y token.
     3. Si no, se crea un invitado nuevo con sus consentimientos, en un solo paso.
     4. Aceptar dos veces la misma versión no crea otra fila (lo hace la base).
-    5. Desde una misma conexión se crean como mucho 5 invitados por hora (RN-36): si no,
-       lanza limites.DemasiadosInvitados. Volver con la cookie vigente no cuenta.
+    5. Desde una misma conexión se crean como mucho limites.INVITADOS_POR_HORA invitados
+       por hora (RN-36): si no, lanza limites.DemasiadosInvitados. Volver con la cookie
+       vigente no cuenta, y si falla la creación el lugar se devuelve.
     """
     if not (voz and camara):
         raise ConsentimientoIncompleto("Falta aceptar el uso de la voz y de la cámara.")
     invitado_id = invitados.reconocer(token)
     if invitado_id is None:
-        limites.comprobar(conexion)
-        # Invitado y consentimientos se crean juntos: nunca queda un invitado sin aceptar.
-        nuevo = invitados.crear(VERSION_VIGENTE)
-        limites.contar(conexion)
-        return nuevo.token
+        marca = limites.reservar(conexion)
+        try:
+            # Invitado y consentimientos se crean juntos: nunca queda uno sin aceptar.
+            return invitados.crear(VERSION_VIGENTE).token
+        except Exception:
+            limites.devolver(conexion, marca)
+            raise
     repositorio.guardar_consentimientos(invitado_id, VERSION_VIGENTE)
     return token
 
