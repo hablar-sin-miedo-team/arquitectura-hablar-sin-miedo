@@ -173,6 +173,12 @@ def obtener(token: str | None, grabacion_id: str) -> dict:
         grabacion = repositorio.buscar_de_invitado(UUID(grabacion_id), invitado_id)
     except ValueError:
         grabacion = None
+    if grabacion is not None and grabacion["atascada"]:
+        # El análisis se cortó (por ejemplo, Render reinició): sin esto la pantalla
+        # esperaría para siempre. Se cierra en error y el invitado puede repetir (RN-35).
+        repositorio.cerrar_atascada(grabacion["id"])
+        # Puede volver vacía: si justo la reemplazó desde otra pestaña, ya no existe.
+        grabacion = repositorio.buscar_de_invitado(grabacion["id"], invitado_id)
     if grabacion is None:
         # Igual si no existe o si es de otra persona, para no revelar grabaciones ajenas.
         raise NoEncontrada("No encontramos esa grabación.")

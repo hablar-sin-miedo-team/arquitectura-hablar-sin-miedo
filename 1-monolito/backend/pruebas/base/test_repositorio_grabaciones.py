@@ -25,6 +25,16 @@ def nueva_grabacion(invitado_id) -> uuid.UUID:
     return grabacion_id
 
 
+def atascar(sql, grabacion_id) -> None:
+    """Finge que lleva 11 minutos procesando (sin el trigger, con el rol de réplica)."""
+    sql.execute("set session_replication_role = replica")
+    sql.execute(
+        "update grabaciones set actualizado_en = now() - interval '11 minutes' where id = %s",
+        (grabacion_id,),
+    )
+    sql.execute("set session_replication_role = default")
+
+
 def test_crea_la_grabacion_con_sus_etapas_pendientes(sql, invitado):
     assert grabaciones.grabacion_de_invitado(invitado) is None
     grabacion_id = nueva_grabacion(invitado)
@@ -65,13 +75,7 @@ def test_un_invitado_no_tiene_dos_grabaciones(sql, invitado):
 def test_reemplaza_la_grabacion_anterior_y_sabe_si_esta_atascada(sql, invitado):
     anterior = nueva_grabacion(invitado)
     assert grabaciones.grabacion_de_invitado(invitado)["atascada"] is False
-    # Sin el trigger (rol de réplica), para poder fingir que lleva 11 minutos procesando.
-    sql.execute("set session_replication_role = replica")
-    sql.execute(
-        "update grabaciones set actualizado_en = now() - interval '11 minutes' where id = %s",
-        (anterior,),
-    )
-    sql.execute("set session_replication_role = default")
+    atascar(sql, anterior)
     assert grabaciones.grabacion_de_invitado(invitado)["atascada"] is True
 
     nueva = uuid.uuid4()
@@ -90,3 +94,23 @@ def test_reemplaza_la_grabacion_anterior_y_sabe_si_esta_atascada(sql, invitado):
         "select count(*) from etapas_analisis where grabacion_id = %s", (anterior,)
     ).fetchone()
     assert etapas_viejas == 0
+
+
+def test_cierra_en_error_la_grabacion_atascada_y_no_la_reabre(sql, invitado):
+    grabacion_id = nueva_grabacion(invitado)
+    grabaciones.empezar_etapa(grabacion_id, "transcripcion")
+    grabaciones.cerrar_atascada(grabacion_id)  # aún no está atascada: no hace nada
+    assert grabaciones.buscar_de_invitado(grabacion_id, invitado)["estado"] == "procesando"
+
+    atascar(sql, grabacion_id)
+    assert grabaciones.buscar_de_invitado(grabacion_id, invitado)["atascada"] is True
+    grabaciones.cerrar_atascada(grabacion_id)
+    # El análisis que se había cortado termina tarde: no debe volver a listo.
+    grabaciones.terminar(grabacion_id, "listo")
+
+    grabacion = grabaciones.buscar_de_invitado(grabacion_id, invitado)
+    assert grabacion["estado"] == "error" and grabacion["atascada"] is False
+    etapas = sql.execute(
+        "select estado, error from etapas_analisis where grabacion_id = %s", (grabacion_id,)
+    ).fetchall()
+    assert etapas == [("error", grabaciones.MOTIVO_ATASCADA)] * 2

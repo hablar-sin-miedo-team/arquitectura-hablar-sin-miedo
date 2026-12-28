@@ -25,6 +25,10 @@ ORDEN_ETAPAS = [
 # Una grabación que sigue en procesando después de esto se da por atascada: el análisis
 # de 5 minutos de audio tarda menos de 1 (por ejemplo, Render reinició a la mitad).
 MINUTOS_PARA_ATASCADA = 10
+MOTIVO_ATASCADA = "Se interrumpió el análisis."
+_ATASCADA = (
+    "(estado = 'procesando' and actualizado_en < now() - make_interval(mins => %(minutos)s))"
+)
 
 
 class YaExiste(Exception):
@@ -35,11 +39,9 @@ def grabacion_de_invitado(invitado_id: UUID) -> dict | None:
     """La grabación del invitado (tiene una como mucho), con su estado y si está atascada."""
     with conexion() as con:
         return con.execute(
-            "select id, estado, ruta_audio,"
-            " (estado = 'procesando'"
-            "  and actualizado_en < now() - make_interval(mins => %s)) as atascada"
-            " from grabaciones where invitado_id = %s",
-            (MINUTOS_PARA_ATASCADA, invitado_id),
+            f"select id, estado, ruta_audio, {_ATASCADA} as atascada"
+            " from grabaciones where invitado_id = %(invitado)s",
+            {"minutos": MINUTOS_PARA_ATASCADA, "invitado": invitado_id},
         ).fetchone()
 
 
@@ -84,12 +86,12 @@ def crear(
 
 
 def buscar_de_invitado(grabacion_id: UUID, invitado_id: UUID) -> dict | None:
-    """La grabación con sus etapas, solo si es de ese invitado."""
+    """La grabación con sus etapas, solo si es de ese invitado. Dice si está atascada."""
     with conexion() as con:
         grabacion = con.execute(
-            "select id, estado, duracion_segundos, creado_en from grabaciones"
-            " where id = %s and invitado_id = %s",
-            (grabacion_id, invitado_id),
+            f"select id, estado, duracion_segundos, creado_en, {_ATASCADA} as atascada"
+            " from grabaciones where id = %(id)s and invitado_id = %(invitado)s",
+            {"minutos": MINUTOS_PARA_ATASCADA, "id": grabacion_id, "invitado": invitado_id},
         ).fetchone()
         if grabacion is None:
             return None
@@ -139,6 +141,32 @@ def guardar_duracion(grabacion_id: UUID, duracion_segundos: int) -> None:
 
 
 def terminar(grabacion_id: UUID, estado: str) -> None:
-    """Pone la grabación en listo o error cuando ya no queda ninguna etapa por hacer."""
+    """Pone la grabación en listo o error cuando ya no queda ninguna etapa por hacer.
+
+    Solo si sigue en procesando: un análisis que llega tarde no cambia una grabación que
+    ya se cerró por atascada.
+    """
     with conexion() as con:
-        con.execute("update grabaciones set estado = %s where id = %s", (estado, grabacion_id))
+        con.execute(
+            "update grabaciones set estado = %s where id = %s and estado = 'procesando'",
+            (estado, grabacion_id),
+        )
+
+
+def cerrar_atascada(grabacion_id: UUID) -> None:
+    """Pasa a error la grabación atascada y sus etapas sin terminar, todo junto (RN-35).
+
+    Si ya no está atascada (por ejemplo, otra petición la cerró antes), no hace nada.
+    """
+    with conexion() as con:
+        cerrada = con.execute(
+            f"update grabaciones set estado = 'error' where id = %(id)s and {_ATASCADA}"
+            " returning id",
+            {"minutos": MINUTOS_PARA_ATASCADA, "id": grabacion_id},
+        ).fetchone()
+        if cerrada is not None:
+            con.execute(
+                "update etapas_analisis set estado = 'error', error = %s"
+                " where grabacion_id = %s and estado in ('pendiente', 'procesando')",
+                (MOTIVO_ATASCADA, grabacion_id),
+            )

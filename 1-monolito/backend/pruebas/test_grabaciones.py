@@ -63,7 +63,11 @@ class Falsos:
         grabacion = self.grabaciones.get(grabacion_id)
         if grabacion is None or grabacion["invitado_id"] != invitado_id:
             return None
-        return {**grabacion, "etapas": [dict(e) for e in grabacion["etapas"].values()]}
+        return {
+            **grabacion,
+            "atascada": grabacion.get("atascada", False),
+            "etapas": [dict(e) for e in grabacion["etapas"].values()],
+        }
 
     def empezar_etapa(self, grabacion_id, tipo):
         self.grabaciones[grabacion_id]["etapas"][tipo]["estado"] = "procesando"
@@ -81,7 +85,16 @@ class Falsos:
         self.grabaciones[grabacion_id]["duracion_segundos"] = duracion_segundos
 
     def terminar(self, grabacion_id, estado):
-        self.grabaciones[grabacion_id]["estado"] = estado
+        if self.grabaciones[grabacion_id]["estado"] == "procesando":
+            self.grabaciones[grabacion_id]["estado"] = estado
+
+    def cerrar_atascada(self, grabacion_id):
+        grabacion = self.grabaciones[grabacion_id]
+        if grabacion.pop("atascada", False):
+            grabacion["estado"] = "error"
+            for etapa in grabacion["etapas"].values():
+                if etapa["estado"] in ("pendiente", "procesando"):
+                    etapa["estado"] = "error"
 
     # --- Storage y Groq ---
     def guardar(self, ruta, contenido, tipo_contenido):
@@ -110,6 +123,7 @@ def falsos(monkeypatch):
         "fallar_etapa",
         "terminar",
         "guardar_duracion",
+        "cerrar_atascada",
     ):
         monkeypatch.setattr(repositorio, nombre, getattr(f, nombre))
     monkeypatch.setattr(almacenamiento, "guardar", f.guardar)
@@ -247,6 +261,40 @@ def test_si_el_audio_dura_mas_de_5_minutos_termina_en_error(falsos):
         "transcripcion": "error",
         "velocidad": "error",
     }
+
+
+def test_si_quedo_atascada_al_consultarla_pasa_a_error(falsos):
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+    grabacion = next(iter(falsos.grabaciones.values()))
+    grabacion.update(estado="procesando", atascada=True)
+    grabacion["etapas"]["velocidad"]["estado"] = "procesando"
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    # La pantalla deja de esperar: la grabación y la etapa cortada quedan en error,
+    # y la transcripción que ya había terminado se conserva.
+    assert cuerpo["estado"] == "error"
+    assert {e["tipo"]: e["estado"] for e in cuerpo["etapas"]} == {
+        "transcripcion": "listo",
+        "velocidad": "error",
+    }
+
+
+def test_si_la_reemplazan_mientras_se_cierra_responde_404(falsos, monkeypatch):
+    # Caso de Erick en el #40: el invitado la reemplaza desde otra pestaña justo cuando
+    # esta petición la cierra por atascada; al volver a buscarla ya no existe.
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+    next(iter(falsos.grabaciones.values())).update(estado="procesando", atascada=True)
+    monkeypatch.setattr(
+        repositorio, "cerrar_atascada", lambda gid: falsos.grabaciones.pop(gid, None)
+    )
+
+    respuesta = c.get(f"/api/grabaciones/{grabacion_id}")
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["detail"] == "No encontramos esa grabación."
 
 
 def test_un_invitado_graba_una_sola_vez(falsos):
