@@ -52,12 +52,10 @@ def _ip_del_visitante(peticion: Request) -> str:
     """La IP de quien visita, no la del proxy de Render (RN-36).
 
     Delante de Render está Cloudflare, que pone CF-Connecting-IP y no deja que el visitante
-    la cambie. Si no viene, Render pone la IP real al principio de X-Forwarded-For.
-    En local no hay proxy y vale la de la conexión.
+    la cambie. Si no viene (en local no hay Cloudflare), vale la IP de la conexión.
+    X-Forwarded-For no se usa: el visitante puede inventar sus primeros valores y saltarse
+    el límite (revisión de Jostin y Erick en el #41).
     """
-    cabeceras = peticion.headers
-    if ip := cabeceras.get("cf-connecting-ip"):
+    if ip := peticion.headers.get("cf-connecting-ip"):
         return ip.strip()
-    if reenviada := cabeceras.get("x-forwarded-for"):
-        return reenviada.split(",")[0].strip()
     return peticion.client.host if peticion.client else ""

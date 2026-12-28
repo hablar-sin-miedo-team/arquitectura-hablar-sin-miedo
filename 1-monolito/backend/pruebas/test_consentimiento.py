@@ -179,16 +179,21 @@ def test_pasada_una_hora_se_puede_crear_otro(falso, monkeypatch):
     assert _aceptar().status_code == 200
 
 
-def test_cuenta_la_ip_del_visitante_y_no_la_del_proxy(falso):
+def test_cuenta_la_ip_que_manda_cloudflare(falso):
     # Detrás de Render todas las peticiones llegan del mismo proxy: cuenta la del visitante.
     for _ in range(limites.INVITADOS_POR_HORA):
-        _aceptar(**{"x-forwarded-for": "1.1.1.1, 10.0.0.1"})
-    assert _aceptar(**{"x-forwarded-for": "1.1.1.1, 10.0.0.1"}).status_code == 429
-    assert _aceptar(**{"x-forwarded-for": "2.2.2.2, 10.0.0.1"}).status_code == 200
-    # Cloudflare manda la suya y el visitante no puede inventarla en X-Forwarded-For.
-    assert (
-        _aceptar(**{"cf-connecting-ip": "1.1.1.1", "x-forwarded-for": "9.9.9.9"}).status_code == 429
-    )
+        _aceptar(**{"cf-connecting-ip": "1.1.1.1"})
+    assert _aceptar(**{"cf-connecting-ip": "1.1.1.1"}).status_code == 429
+    assert _aceptar(**{"cf-connecting-ip": "2.2.2.2"}).status_code == 200
+
+
+def test_inventar_x_forwarded_for_no_salta_el_limite(falso):
+    # Sin CF-Connecting-IP vale la IP de la conexión, aunque cada petición traiga otra
+    # IP inventada en X-Forwarded-For (el caso de Jostin en el #41).
+    for i in range(limites.INVITADOS_POR_HORA):
+        assert _aceptar(**{"x-forwarded-for": f"1.2.3.{i}, 8.8.8.8"}).status_code == 200
+
+    assert _aceptar(**{"x-forwarded-for": "9.9.9.9, 8.8.8.8"}).status_code == 429
 
 
 def test_si_falla_la_base_no_gasta_el_cupo(falso, monkeypatch):
