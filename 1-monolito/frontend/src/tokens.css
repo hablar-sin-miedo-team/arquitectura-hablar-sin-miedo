@@ -1,3 +1,4 @@
+@import "tailwindcss";
 @theme static {
   --font-sans: "Inter Variable", system-ui, sans-serif;
 
