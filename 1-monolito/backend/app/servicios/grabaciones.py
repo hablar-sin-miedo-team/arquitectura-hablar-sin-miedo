@@ -23,6 +23,9 @@ DURACION_MAXIMA = 300  # segundos (RN-12)
 # audio puede durar unas décimas más.
 MARGEN_DE_DURACION = 5
 MOTIVO_DEMASIADO_LARGA = "La grabación dura más de 5 minutos."
+# Los únicos errores que ve la persona, para que sepa qué cambiar. Los demás (por ejemplo,
+# el texto de error de Groq) se guardan solo para depurar.
+MOTIVOS_PARA_LA_PERSONA = {MOTIVO_DEMASIADO_LARGA, repositorio.MOTIVO_ATASCADA}
 ETAPAS = ["transcripcion", "velocidad"]
 # Tipo de cada formato, el mismo que acepta el bucket audios (migración 0001).
 TIPOS_DE_AUDIO = {
@@ -187,9 +190,23 @@ def obtener(token: str | None, grabacion_id: str) -> dict:
         "estado": grabacion["estado"],
         "duracion_segundos": grabacion["duracion_segundos"],
         "creado_en": grabacion["creado_en"].astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "etapas": [dict(etapa) for etapa in grabacion["etapas"]],
+        "etapas": [
+            {campo: valor for campo, valor in etapa.items() if campo != "error"}
+            for etapa in grabacion["etapas"]
+        ],
+        "motivo": _motivo(grabacion),
         "informe": _informe(grabacion) if grabacion["estado"] == "listo" else None,
     }
+
+
+def _motivo(grabacion: dict) -> str | None:
+    """Por qué terminó en error, si es algo que la persona puede entender o corregir."""
+    if grabacion["estado"] != "error":
+        return None
+    for etapa in grabacion["etapas"]:
+        if etapa.get("error") in MOTIVOS_PARA_LA_PERSONA:
+            return etapa["error"]
+    return None
 
 
 def _se_puede_repetir(anterior: dict) -> bool:

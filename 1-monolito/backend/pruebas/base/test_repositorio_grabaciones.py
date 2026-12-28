@@ -110,6 +110,7 @@ def test_cierra_en_error_la_grabacion_atascada_y_no_la_reabre(sql, invitado):
 
     grabacion = grabaciones.buscar_de_invitado(grabacion_id, invitado)
     assert grabacion["estado"] == "error" and grabacion["atascada"] is False
+    assert {e["error"] for e in grabacion["etapas"]} == {grabaciones.MOTIVO_ATASCADA}
     etapas = sql.execute(
         "select estado, error from etapas_analisis where grabacion_id = %s", (grabacion_id,)
     ).fetchall()
