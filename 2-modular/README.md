@@ -46,12 +46,16 @@ esqueleto no hace falta ninguna.
 
 | Variable | Para qué | Dónde se consigue |
 |----------|----------|-------------------|
-| `DATABASE_URL` | Base de datos | Supabase, ver abajo |
+| `DATABASE_URL` | Base de datos | La local de Docker ya viene puesta; Supabase, ver abajo |
 | `GROQ_API_KEY` | Voz a texto | [console.groq.com/keys](https://console.groq.com/keys), botón *Create API Key* |
 | `GEMINI_API_KEY` | Texto y voz estándar | Google AI Studio |
 | `HF_TOKEN` | Voz clonada | Hugging Face, en *Settings → Access Tokens* |
 
-**Base de datos:** en el proyecto de Supabase pulsa **Connect**, elige **Direct (Connection
+**Base de datos local:** con Docker Desktop abierto, `docker compose up -d` desde la raíz crea
+una base con todas las tablas. `.env.example` ya apunta a ella. Ver
+[supabase/README.md](../supabase/README.md).
+
+**Base de datos de Supabase:** en el proyecto de Supabase pulsa **Connect**, elige **Direct (Connection
 string)**, marca **Session pooler** y copia la cadena. La conexión directa usa IPv6 y en
 muchas redes falla. Cambia `[YOUR-DATABASE-PASSWORD]`, corchetes incluidos, por la
 contraseña. Los símbolos se codifican (`@` es `%40`, `#` es `%23`).
@@ -70,6 +74,9 @@ Correr las pruebas:
 ```powershell
 pytest
 ```
+Las pruebas de `pruebas/base/` usan la base local de Docker (`docker compose up -d`). Si no
+está levantada, o si `DATABASE_URL` no apunta a `localhost`, se saltan: así nunca escriben
+datos de prueba en Supabase.
 
 Arrancar el servidor:
 ```powershell
