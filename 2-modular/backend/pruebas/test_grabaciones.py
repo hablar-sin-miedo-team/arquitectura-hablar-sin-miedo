@@ -7,10 +7,12 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import OperationalError
 
-from app.integraciones import almacenamiento, groq_whisper
 from app.main import app
-from app.repositorios import grabaciones as repositorio
-from app.servicios import audio, consentimiento, invitados, tono, transcripcion, velocidad
+from app.modulos.analisis.integraciones import groq_whisper
+from app.modulos.analisis.servicios import audio, tono, transcripcion, velocidad
+from app.modulos.identidad.servicios import consentimiento, invitados
+from app.modulos.practica import repositorios as repositorio
+from app.modulos.practica.integraciones import almacenamiento
 from pruebas.sonidos import como_archivo, voz
 
 # Los de verdad, para la prueba con un audio real.

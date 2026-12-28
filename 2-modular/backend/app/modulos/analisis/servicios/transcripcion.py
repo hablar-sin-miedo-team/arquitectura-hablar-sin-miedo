@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx2
 
-from app.integraciones import groq_whisper
+from app.modulos.analisis.integraciones import groq_whisper
 
 EXTENSIONES = {".flac", ".mp3", ".mp4", ".mpeg", ".mpga", ".m4a", ".ogg", ".wav", ".webm"}
 TAMANO_MAXIMO = 25 * 1024 * 1024  # límite de Groq en el plan gratuito

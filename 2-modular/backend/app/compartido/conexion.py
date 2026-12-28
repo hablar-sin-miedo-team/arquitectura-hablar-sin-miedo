@@ -11,7 +11,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from app import config
+from app.compartido import config
 
 _pool: ConnectionPool | None = None
 

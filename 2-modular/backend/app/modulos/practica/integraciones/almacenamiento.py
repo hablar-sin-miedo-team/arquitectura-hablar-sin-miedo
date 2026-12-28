@@ -10,10 +10,10 @@ from pathlib import Path
 
 import httpx2
 
-from app import config
+from app.compartido import config
 
 BUCKET = "audios"
-CARPETA_LOCAL = Path(__file__).resolve().parents[2] / ".audios"
+CARPETA_LOCAL = Path(__file__).resolve().parents[4] / ".audios"
 
 
 class AlmacenamientoNoDisponible(Exception):

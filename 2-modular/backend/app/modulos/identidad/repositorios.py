@@ -5,7 +5,7 @@ Solo SQL: las reglas están en servicios/ y en la migración 0001.
 
 from uuid import UUID
 
-from app.repositorios.conexion import conexion
+from app.compartido.conexion import conexion
 
 TIPOS_CONSENTIMIENTO = ("voz", "camara")
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-RAIZ_REPO = Path(__file__).resolve().parents[3]
+RAIZ_REPO = Path(__file__).resolve().parents[4]
 load_dotenv(RAIZ_REPO / ".env")
 
 # Invitados nuevos por hora desde una misma IP (RN-36). Se puede cambiar en Render.

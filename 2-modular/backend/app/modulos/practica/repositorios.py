@@ -8,7 +8,7 @@ from uuid import UUID
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
-from app.repositorios.conexion import conexion
+from app.compartido.conexion import conexion
 
 # Orden en que se muestran las etapas (el de la tabla etapas_analisis).
 ORDEN_ETAPAS = [

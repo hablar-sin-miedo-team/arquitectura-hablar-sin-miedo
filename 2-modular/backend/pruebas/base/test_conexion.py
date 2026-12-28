@@ -1,6 +1,6 @@
 """El pool de repositorios/conexion.py contra la base de verdad."""
 
-from app.repositorios.conexion import conexion
+from app.compartido.conexion import conexion
 
 
 def test_si_la_base_corta_las_conexiones_el_pool_abre_otras(sql):

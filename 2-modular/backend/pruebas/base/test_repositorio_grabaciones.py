@@ -4,7 +4,8 @@ import uuid
 
 import pytest
 
-from app.repositorios import grabaciones, invitados
+from app.modulos.identidad import repositorios as invitados
+from app.modulos.practica import repositorios as grabaciones
 
 
 @pytest.fixture

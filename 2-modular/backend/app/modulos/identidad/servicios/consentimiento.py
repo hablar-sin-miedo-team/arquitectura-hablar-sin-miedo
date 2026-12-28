@@ -1,7 +1,7 @@
 """Consentimiento de voz y cámara del invitado (contexto Identidad, HSM-32 y HSM-33)."""
 
-from app.repositorios import invitados as repositorio
-from app.servicios import invitados, limites
+from app.modulos.identidad import repositorios as repositorio
+from app.modulos.identidad.servicios import invitados, limites
 
 # Versión del texto del aviso. Cambia cuando HSM-51 publique el texto oficial.
 VERSION_VIGENTE = "1.0"

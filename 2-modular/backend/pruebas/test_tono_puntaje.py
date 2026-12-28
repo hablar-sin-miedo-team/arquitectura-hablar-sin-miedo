@@ -6,7 +6,7 @@ from dataclasses import asdict, replace
 import numpy as np
 import pytest
 
-from app.servicios import tono
+from app.modulos.analisis.servicios import tono
 from pruebas.sonidos import silencio, voz
 
 # Una voz natural: ni plana ni agitada, sin saltos ni temblor.

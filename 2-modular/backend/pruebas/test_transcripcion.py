@@ -1,8 +1,8 @@
 import httpx2
 import pytest
 
-from app.integraciones import groq_whisper
-from app.servicios import transcripcion
+from app.modulos.analisis.integraciones import groq_whisper
+from app.modulos.analisis.servicios import transcripcion
 
 RESPUESTA_GROQ = {
     "text": " Eh, hola a todos.",

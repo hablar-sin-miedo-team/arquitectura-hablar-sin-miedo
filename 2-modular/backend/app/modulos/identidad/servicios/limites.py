@@ -11,7 +11,7 @@ Si Render reinicia el servicio, la cuenta vuelve a cero.
 import threading
 import time
 
-from app import config
+from app.compartido import config
 
 INVITADOS_POR_HORA = config.INVITADOS_POR_HORA
 VENTANA_SEGUNDOS = 60 * 60

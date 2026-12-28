@@ -12,9 +12,10 @@ from datetime import UTC
 from pathlib import Path
 from uuid import UUID
 
-from app.integraciones import almacenamiento
-from app.repositorios import grabaciones as repositorio
-from app.servicios import audio, consentimiento, invitados, nota, tono, transcripcion, velocidad
+from app.modulos.analisis.api import audio, nota, tono, transcripcion, velocidad
+from app.modulos.identidad.api import consentimiento, invitados
+from app.modulos.practica import repositorios as repositorio
+from app.modulos.practica.integraciones import almacenamiento
 
 registro = logging.getLogger(__name__)
 

@@ -4,7 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, File, Form, HTTPException, UploadFile
 
-from app.servicios import grabaciones, transcripcion
+from app.modulos.analisis.api import transcripcion
+from app.modulos.practica.servicios import grabaciones
 
 router = APIRouter()
 

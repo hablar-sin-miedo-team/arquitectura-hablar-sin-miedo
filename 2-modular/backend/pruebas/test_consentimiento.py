@@ -10,9 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.repositorios import invitados as repositorio
-from app.servicios import consentimiento, limites
-from app.servicios.invitados import hash_del_token
+from app.modulos.identidad import repositorios as repositorio
+from app.modulos.identidad.servicios import consentimiento, limites
+from app.modulos.identidad.servicios.invitados import hash_del_token
 
 cliente = TestClient(app)
 DATOS = {"voz": True, "camara": True}

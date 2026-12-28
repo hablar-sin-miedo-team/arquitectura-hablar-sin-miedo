@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from app.servicios import consentimiento, limites
+from app.modulos.identidad.servicios import consentimiento, limites
 
 router = APIRouter()
 

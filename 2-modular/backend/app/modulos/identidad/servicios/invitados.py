@@ -9,7 +9,7 @@ import secrets
 from dataclasses import dataclass
 from uuid import UUID
 
-from app.repositorios import invitados as repositorio
+from app.modulos.identidad import repositorios as repositorio
 
 
 @dataclass(frozen=True)

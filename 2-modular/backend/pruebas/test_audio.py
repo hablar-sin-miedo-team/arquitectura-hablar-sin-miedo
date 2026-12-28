@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from app.servicios import audio
+from app.modulos.analisis.servicios import audio
 from pruebas.sonidos import como_archivo, voz
 
 

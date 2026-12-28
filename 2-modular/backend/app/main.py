@@ -8,8 +8,10 @@ from fastapi.staticfiles import StaticFiles
 from psycopg import OperationalError
 from psycopg_pool import PoolTimeout
 
-from app.repositorios.conexion import SinBaseDeDatos
-from app.rutas import consentimientos, grabaciones, salud
+from app.compartido import salud
+from app.compartido.conexion import SinBaseDeDatos
+from app.modulos.identidad import rutas as consentimientos
+from app.modulos.practica import rutas as grabaciones
 
 CARPETA_FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 

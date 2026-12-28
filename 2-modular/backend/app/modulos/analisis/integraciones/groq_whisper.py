@@ -2,7 +2,7 @@
 
 import httpx2
 
-from app import config
+from app.compartido import config
 
 URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 MODELO = "whisper-large-v3-turbo"

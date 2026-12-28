@@ -15,7 +15,7 @@ import numpy as np
 import parselmouth
 from parselmouth.praat import call
 
-from app.servicios.audio import TASA
+from app.modulos.analisis.servicios.audio import TASA
 
 # --- Altura de la voz (Praat). ---
 ALTURA_MINIMA = 75  # Hz: por debajo, ninguna voz humana al hablar
