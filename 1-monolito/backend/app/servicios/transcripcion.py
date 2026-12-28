@@ -23,6 +23,7 @@ class AudioNoValido(ValueError):
 class Transcripcion:
     texto: str
     palabras: list[dict] = field(default_factory=list)
+    duracion: float | None = None  # segundos que dura el audio, según Groq (HSM-64)
 
 
 def validar_audio(contenido: bytes, nombre: str) -> None:
@@ -43,4 +44,12 @@ def transcribir(
     return Transcripcion(
         texto=str(respuesta.get("text", "")).strip(),
         palabras=list(respuesta.get("words") or []),
+        duracion=_segundos(respuesta.get("duration")),
     )
+
+
+def _segundos(valor) -> float | None:
+    try:
+        return float(valor) if valor is not None else None
+    except (TypeError, ValueError):
+        return None

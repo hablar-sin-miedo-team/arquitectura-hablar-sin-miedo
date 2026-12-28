@@ -96,7 +96,7 @@ def buscar_de_invitado(grabacion_id: UUID, invitado_id: UUID) -> dict | None:
         if grabacion is None:
             return None
         grabacion["etapas"] = con.execute(
-            "select tipo, estado, puntaje, resultado from etapas_analisis"
+            "select tipo, estado, puntaje, resultado, error from etapas_analisis"
             " where grabacion_id = %s order by array_position(%s::text[], tipo)",
             (grabacion_id, ORDEN_ETAPAS),
         ).fetchall()
@@ -128,6 +128,15 @@ def fallar_etapa(grabacion_id: UUID, tipo: str, error: str) -> None:
             "update etapas_analisis set estado = 'error', error = %s"
             " where grabacion_id = %s and tipo = %s",
             (error, grabacion_id, tipo),
+        )
+
+
+def guardar_duracion(grabacion_id: UUID, duracion_segundos: int) -> None:
+    """Cambia la duración que mandó el navegador por la real del audio (RN-12)."""
+    with conexion() as con:
+        con.execute(
+            "update grabaciones set duracion_segundos = %s where id = %s",
+            (duracion_segundos, grabacion_id),
         )
 
 

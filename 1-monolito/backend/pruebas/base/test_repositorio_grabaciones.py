@@ -52,6 +52,14 @@ def test_crea_la_grabacion_con_sus_etapas_pendientes(sql, invitado):
     assert fila[0] == {"postura": 80}
 
 
+def test_guarda_la_duracion_real(sql, invitado):
+    grabacion_id = nueva_grabacion(invitado)
+
+    grabaciones.guardar_duracion(grabacion_id, 287)
+
+    assert grabaciones.buscar_de_invitado(grabacion_id, invitado)["duracion_segundos"] == 287
+
+
 def test_un_invitado_no_tiene_dos_grabaciones(sql, invitado):
     nueva_grabacion(invitado)
 
@@ -102,6 +110,7 @@ def test_cierra_en_error_la_grabacion_atascada_y_no_la_reabre(sql, invitado):
 
     grabacion = grabaciones.buscar_de_invitado(grabacion_id, invitado)
     assert grabacion["estado"] == "error" and grabacion["atascada"] is False
+    assert {e["error"] for e in grabacion["etapas"]} == {grabaciones.MOTIVO_ATASCADA}
     etapas = sql.execute(
         "select estado, error from etapas_analisis where grabacion_id = %s", (grabacion_id,)
     ).fetchall()

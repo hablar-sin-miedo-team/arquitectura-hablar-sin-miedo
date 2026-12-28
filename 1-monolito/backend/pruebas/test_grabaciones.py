@@ -25,6 +25,7 @@ class Falsos:
         self.audios: dict = {}
         self.aceptado = True
         self.error_de_transcripcion: Exception | None = None
+        self.duracion_real: float | None = 30.2
 
     # --- repositorio ---
     def grabacion_de_invitado(self, invitado_id):
@@ -78,7 +79,10 @@ class Falsos:
         )
 
     def fallar_etapa(self, grabacion_id, tipo, error):
-        self.grabaciones[grabacion_id]["etapas"][tipo]["estado"] = "error"
+        self.grabaciones[grabacion_id]["etapas"][tipo].update(estado="error", error=error)
+
+    def guardar_duracion(self, grabacion_id, duracion_segundos):
+        self.grabaciones[grabacion_id]["duracion_segundos"] = duracion_segundos
 
     def terminar(self, grabacion_id, estado):
         if self.grabaciones[grabacion_id]["estado"] == "procesando":
@@ -90,7 +94,7 @@ class Falsos:
             grabacion["estado"] = "error"
             for etapa in grabacion["etapas"].values():
                 if etapa["estado"] in ("pendiente", "procesando"):
-                    etapa["estado"] = "error"
+                    etapa.update(estado="error", error=repositorio.MOTIVO_ATASCADA)
 
     # --- Storage y Groq ---
     def guardar(self, ruta, contenido, tipo_contenido):
@@ -102,7 +106,9 @@ class Falsos:
     def transcribir(self, contenido, nombre):
         if self.error_de_transcripcion:
             raise self.error_de_transcripcion
-        return transcripcion.Transcripcion(texto="Buenos días a todos.", palabras=PALABRAS)
+        return transcripcion.Transcripcion(
+            texto="Buenos días a todos.", palabras=PALABRAS, duracion=self.duracion_real
+        )
 
 
 @pytest.fixture
@@ -116,6 +122,7 @@ def falsos(monkeypatch):
         "terminar_etapa",
         "fallar_etapa",
         "terminar",
+        "guardar_duracion",
         "cerrar_atascada",
     ):
         monkeypatch.setattr(repositorio, nombre, getattr(f, nombre))
@@ -183,6 +190,9 @@ def test_si_falla_la_transcripcion_la_grabacion_queda_en_error(falsos):
     assert cuerpo["estado"] == "error"
     assert [e["estado"] for e in cuerpo["etapas"]] == ["error", "error"]
     assert cuerpo["informe"] is None
+    # El texto de error de Groq es para depurar: no llega a la pantalla.
+    assert cuerpo["motivo"] is None
+    assert all("error" not in e for e in cuerpo["etapas"])
 
 
 @pytest.mark.parametrize("token", [None, "token-inventado"])
@@ -227,6 +237,37 @@ def test_si_quedo_atascada_en_procesando_puede_volver_a_grabar(falsos):
     assert len(falsos.grabaciones) == 1
 
 
+@pytest.mark.parametrize(("real", "guardada"), [(30.2, 30), (302.4, 300), (None, 45)])
+def test_vale_la_duracion_real_del_audio(falsos, real, guardada):
+    falsos.duracion_real = real
+    c = cliente()
+    grabacion_id = subir(c, duracion_segundos="45").json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    # Sin la duración de Groq (None) se queda la que mandó el navegador.
+    assert cuerpo["estado"] == "listo"
+    assert cuerpo["motivo"] is None
+    assert cuerpo["duracion_segundos"] == guardada
+
+
+def test_si_el_audio_dura_mas_de_5_minutos_termina_en_error(falsos):
+    # El navegador dice 30 segundos, pero el audio dura 8 minutos.
+    falsos.duracion_real = 480.0
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    assert cuerpo["estado"] == "error"
+    assert cuerpo["motivo"] == "La grabación dura más de 5 minutos."
+    assert cuerpo["duracion_segundos"] == 30
+    assert {e["tipo"]: e["estado"] for e in cuerpo["etapas"]} == {
+        "transcripcion": "error",
+        "velocidad": "error",
+    }
+
+
 def test_si_quedo_atascada_al_consultarla_pasa_a_error(falsos):
     c = cliente()
     grabacion_id = subir(c).json()["id"]
@@ -239,6 +280,7 @@ def test_si_quedo_atascada_al_consultarla_pasa_a_error(falsos):
     # La pantalla deja de esperar: la grabación y la etapa cortada quedan en error,
     # y la transcripción que ya había terminado se conserva.
     assert cuerpo["estado"] == "error"
+    assert cuerpo["motivo"] == "Se interrumpió el análisis."
     assert {e["tipo"]: e["estado"] for e in cuerpo["etapas"]} == {
         "transcripcion": "listo",
         "velocidad": "error",
