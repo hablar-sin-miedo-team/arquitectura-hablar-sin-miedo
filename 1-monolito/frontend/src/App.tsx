@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Download, Mic, MicOff, Pause, Play, RotateCcw, Square, UserRound, Video, VideoOff } from 'lucide-react'
+import { Download, Mic, MicOff, Pause, Play, Square, UserRound, Video, VideoOff } from 'lucide-react'
 import { Consentimiento } from './Consentimiento'
 import { AlertBanner } from './componentes/AlertBanner'
 import { Button } from './componentes/Button'
+import { EnvioAudio } from './EnvioAudio'
 
 const LIMIT_SECONDS = 300
 type RecordingState = 'idle' | 'requesting' | 'recording' | 'paused' | 'finished' | 'error'
@@ -33,6 +34,8 @@ function App() {
   const streamRef = useRef<MediaStream | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
+  const audioRecorder = useRef<MediaRecorder | null>(null)
+  const [audio, setAudio] = useState<Blob | null>(null)
   const [state, setState] = useState<RecordingState>('idle')
   const [seconds, setSeconds] = useState(0)
   const [message, setMessage] = useState('')
@@ -54,6 +57,7 @@ function App() {
       const duration = elapsed.current + performance.now() - segmentStart.current
       setSeconds(Math.min(LIMIT_SECONDS, Math.floor(duration / 1000)))
       if (duration >= LIMIT_SECONDS * 1000 && recorderRef.current?.state === 'recording') {
+        if (audioRecorder.current?.state !== 'inactive') audioRecorder.current?.stop()
         recorderRef.current.stop()
       }
     }
@@ -74,6 +78,13 @@ function App() {
       stream.getVideoTracks().forEach(track => { track.enabled = cameraEnabled })
       if (videoRef.current) videoRef.current.srcObject = stream
       const recorder = new MediaRecorder(stream)
+      // Segunda grabadora solo con el audio: es lo único que se envía (el video nunca sale).
+      const soloAudio = new MediaRecorder(new MediaStream(stream.getAudioTracks()))
+      const trozos: Blob[] = []
+      audioRecorder.current = soloAudio
+      setAudio(null)
+      soloAudio.ondataavailable = event => { if (event.data.size) trozos.push(event.data) }
+      soloAudio.onstop = () => setAudio(new Blob(trozos, { type: soloAudio.mimeType || 'audio/webm' }))
       recorderRef.current = recorder
       chunksRef.current = []
       recorder.ondataavailable = event => {
@@ -85,6 +96,7 @@ function App() {
         if (videoRef.current) videoRef.current.srcObject = null
         setState('finished')
       }
+      soloAudio.start()
       recorder.start()
       elapsed.current = 0
       segmentStart.current = performance.now()
@@ -102,6 +114,7 @@ function App() {
 
   function stopRecording() {
     const recorder = recorderRef.current
+    if (audioRecorder.current && audioRecorder.current.state !== 'inactive') audioRecorder.current.stop()
     if (recorder && recorder.state !== 'inactive') recorder.stop()
   }
 
@@ -117,10 +130,12 @@ function App() {
     const recorder = recorderRef.current
     if (recorder?.state === 'recording') {
       elapsed.current += performance.now() - segmentStart.current
+      audioRecorder.current?.pause()
       recorder.pause()
       setState('paused')
     } else if (recorder?.state === 'paused') {
       segmentStart.current = performance.now()
+      audioRecorder.current?.resume()
       recorder.resume()
       setState('recording')
     }
@@ -140,6 +155,7 @@ function App() {
     setState('idle')
     setSeconds(0)
     chunksRef.current = []
+    setAudio(null)
   }
 
   const time = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
@@ -206,10 +222,8 @@ function App() {
             {state === 'finished' ? (
               <div className="grid justify-items-start gap-(--space-md)">
                 <p className="text-body-small text-text-secondary">Tu grabación se detuvo y quedó en este dispositivo.</p>
-                <div className="flex flex-wrap gap-(--space-sm)">
-                  <Button Texto="Descargar grabación" Icono={Download} onClick={downloadRecording} />
-                  <Button Texto="Grabar otra vez" Icono={RotateCcw} Style="Ghost" onClick={recordAgain} />
-                </div>
+                <Button Texto="Descargar grabación" Icono={Download} Style="Secondary" onClick={downloadRecording} />
+                <EnvioAudio audio={audio} segundos={seconds} alReiniciar={recordAgain} />
               </div>
             ) : <AlertBanner Tone="Info" Texto="Consejo: mira a la cámara y mantén los hombros relajados. La práctica dura hasta 5 minutos." />}
           </section>
@@ -220,7 +234,7 @@ function App() {
               <li>Habla con claridad</li>
               <li>Puedes detenerte cuando quieras</li>
             </ul>
-            <AlertBanner Tone="Info" Texto="El video permanece en este dispositivo." />
+            <AlertBanner Tone="Info" Texto="El video permanece en este dispositivo. Al finalizar puedes enviar solo el audio para analizarlo." />
           </aside>
         </div>
       </main>
