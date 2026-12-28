@@ -3,12 +3,15 @@
 El SQL de verdad se prueba en pruebas/base/test_repositorio_invitados.py.
 """
 
+import threading
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.repositorios import invitados as repositorio
-from app.servicios import consentimiento
+from app.servicios import consentimiento, limites
 from app.servicios.invitados import hash_del_token
 
 cliente = TestClient(app)
@@ -46,13 +49,16 @@ def falso(monkeypatch):
     repo = RepositorioFalso()
     for nombre in ("crear", "buscar_vigente", "guardar_consentimientos", "acepto"):
         monkeypatch.setattr(repositorio, nombre, getattr(repo, nombre))
+    monkeypatch.setattr(limites, "_creados", {})  # cada prueba empieza sin invitados contados
+    monkeypatch.setattr(limites, "INVITADOS_POR_HORA", 5)  # en producción, 50 (config)
     cliente.cookies.clear()
     return repo
 
 
-def _aceptar(cookie=None):
+def _aceptar(cookie=None, **otras):
     cliente.cookies.clear()
     cabeceras = {"cookie": f"invitado={cookie}"} if cookie else {}
+    cabeceras.update(otras)
     return cliente.post("/api/consentimientos", json=DATOS, headers=cabeceras)
 
 
@@ -142,3 +148,90 @@ def test_si_la_base_no_responde_contesta_503(monkeypatch):
 
     assert respuesta.status_code == 503
     assert respuesta.json() == {"detail": "La base de datos no responde."}
+
+
+def test_desde_una_conexion_hay_un_maximo_de_invitados_por_hora(falso):
+    for _ in range(limites.INVITADOS_POR_HORA):
+        assert _aceptar().status_code == 200
+
+    respuesta = _aceptar()
+
+    assert respuesta.status_code == 429
+    assert respuesta.json()["detail"].startswith("Hiciste muchas pruebas seguidas.")
+    assert len(falso.invitados) == limites.INVITADOS_POR_HORA
+    assert "set-cookie" not in respuesta.headers
+
+
+def test_volver_con_la_misma_cookie_no_gasta_el_cupo(falso):
+    for _ in range(limites.INVITADOS_POR_HORA):
+        token = _aceptar().cookies["invitado"]
+
+    assert _aceptar(token).status_code == 200
+    assert _aceptar().status_code == 429
+
+
+def test_pasada_una_hora_se_puede_crear_otro(falso, monkeypatch):
+    for _ in range(limites.INVITADOS_POR_HORA):
+        _aceptar()
+    hora = limites.time.monotonic() + limites.VENTANA_SEGUNDOS + 1
+    monkeypatch.setattr(limites.time, "monotonic", lambda: hora)
+
+    assert _aceptar().status_code == 200
+
+
+def test_cuenta_la_ip_que_manda_cloudflare(falso):
+    # Detrás de Render todas las peticiones llegan del mismo proxy: cuenta la del visitante.
+    for _ in range(limites.INVITADOS_POR_HORA):
+        _aceptar(**{"cf-connecting-ip": "1.1.1.1"})
+    assert _aceptar(**{"cf-connecting-ip": "1.1.1.1"}).status_code == 429
+    assert _aceptar(**{"cf-connecting-ip": "2.2.2.2"}).status_code == 200
+
+
+def test_inventar_x_forwarded_for_no_salta_el_limite(falso):
+    # Sin CF-Connecting-IP vale la IP de la conexión, aunque cada petición traiga otra
+    # IP inventada en X-Forwarded-For (el caso de Jostin en el #41).
+    for i in range(limites.INVITADOS_POR_HORA):
+        assert _aceptar(**{"x-forwarded-for": f"1.2.3.{i}, 8.8.8.8"}).status_code == 200
+
+    assert _aceptar(**{"x-forwarded-for": "9.9.9.9, 8.8.8.8"}).status_code == 429
+
+
+def test_si_falla_la_base_no_gasta_el_cupo(falso, monkeypatch):
+    from psycopg import OperationalError
+
+    def sin_base(*_):
+        raise OperationalError("sin conexión")
+
+    monkeypatch.setattr(repositorio, "crear", sin_base)
+    for _ in range(limites.INVITADOS_POR_HORA + 1):
+        assert _aceptar().status_code == 503
+    monkeypatch.setattr(repositorio, "crear", falso.crear)
+
+    assert _aceptar().status_code == 200
+
+
+def test_muchas_peticiones_a_la_vez_no_se_saltan_el_limite(falso, monkeypatch):
+    crear_de_verdad = falso.crear
+
+    def crear_lento(*argumentos):
+        time.sleep(0.05)  # como la base: mientras tanto llegan las demás peticiones
+        return crear_de_verdad(*argumentos)
+
+    monkeypatch.setattr(repositorio, "crear", crear_lento)
+    resultados = []
+
+    def aceptar():
+        try:
+            consentimiento.aceptar(True, True, None, "1.1.1.1")
+            resultados.append("creado")
+        except limites.DemasiadosInvitados:
+            resultados.append("429")
+
+    hilos = [threading.Thread(target=aceptar) for _ in range(30)]
+    for hilo in hilos:
+        hilo.start()
+    for hilo in hilos:
+        hilo.join()
+
+    assert resultados.count("creado") == limites.INVITADOS_POR_HORA
+    assert len(falso.invitados) == limites.INVITADOS_POR_HORA
