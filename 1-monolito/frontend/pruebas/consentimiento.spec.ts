@@ -2,6 +2,25 @@ import { expect, test } from '@playwright/test'
 
 const ruta = '**/api/consentimientos'
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/consentimientos/actual', r => r.fulfill({ json: { aceptado: false } }))
+})
+
+test('no repite el aviso a quien ya aceptó', async ({ page }) => {
+  await page.route('**/api/consentimientos/actual', r => r.fulfill({ json: { aceptado: true, version: '1.0' } }))
+  await page.goto('/')
+  await expect(page.getByRole('status')).toContainText('Consentimiento aceptado')
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+})
+
+test('muestra el mensaje de error que manda la API', async ({ page }) => {
+  await page.route(ruta, r => r.fulfill({ status: 429, json: { detail: 'Demasiados invitados. Inténtalo más tarde.' } }))
+  await page.goto('/')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button').click()
+  await expect(page.getByRole('alert')).toHaveText('Demasiados invitados. Inténtalo más tarde.')
+})
+
 test('requiere aceptación explícita y permite desmarcarla con el teclado', async ({ page }) => {
   await page.route(ruta, () => { throw new Error('Envío sin consentimiento') })
   await page.goto('/')
