@@ -23,9 +23,14 @@ DURACION_MAXIMA = 300  # segundos (RN-12)
 # audio puede durar unas décimas más.
 MARGEN_DE_DURACION = 5
 MOTIVO_DEMASIADO_LARGA = "La grabación dura más de 5 minutos."
+MOTIVO_SIN_VOZ = "No detectamos tu voz. Revisa el micrófono y graba de nuevo."
 # Los únicos errores que ve la persona, para que sepa qué cambiar. Los demás (por ejemplo,
 # el texto de error de Groq) se guardan solo para depurar.
-MOTIVOS_PARA_LA_PERSONA = {MOTIVO_DEMASIADO_LARGA, repositorio.MOTIVO_ATASCADA}
+MOTIVOS_PARA_LA_PERSONA = {
+    MOTIVO_DEMASIADO_LARGA,
+    MOTIVO_SIN_VOZ,
+    repositorio.MOTIVO_ATASCADA,
+}
 ETAPAS = ["transcripcion", "velocidad"]
 # Tipo de cada formato, el mismo que acepta el bucket audios (migración 0001).
 TIPOS_DE_AUDIO = {
@@ -156,8 +161,7 @@ def analizar(grabacion_id: UUID, contenido: bytes, nombre: str) -> None:
             )
             repositorio.terminar(grabacion_id, "error")
             return
-        _medir_velocidad(grabacion_id, palabras)
-        repositorio.terminar(grabacion_id, "listo")
+        repositorio.terminar(grabacion_id, _medir_velocidad(grabacion_id, palabras))
     except Exception:
         # Por ejemplo, la base dejó de responder a mitad del análisis.
         registro.exception("Falló el análisis de la grabación %s", grabacion_id)
@@ -263,15 +267,24 @@ def _transcribir(grabacion_id: UUID, contenido: bytes, nombre: str) -> list[dict
     return resultado.palabras
 
 
-def _medir_velocidad(grabacion_id: UUID, palabras: list[dict]) -> None:
+def _medir_velocidad(grabacion_id: UUID, palabras: list[dict]) -> str:
+    """Devuelve el estado en que queda la grabación.
+
+    Sin habla suficiente queda en error y no en listo, para que el invitado pueda
+    volver a grabar. Si el análisis falla por otra causa, queda en listo (RN-25).
+    """
     repositorio.empezar_etapa(grabacion_id, "velocidad")
     try:
         resultado = velocidad.analizar_velocidad(palabras)
     except Exception as error:
         registro.warning("Velocidad fallida en %s: %s", grabacion_id, error)
         repositorio.fallar_etapa(grabacion_id, "velocidad", str(error))
-        return
+        return "listo"
+    if resultado.puntaje is None:
+        repositorio.fallar_etapa(grabacion_id, "velocidad", MOTIVO_SIN_VOZ)
+        return "error"
     repositorio.terminar_etapa(grabacion_id, "velocidad", resultado.puntaje, asdict(resultado))
+    return "listo"
 
 
 def _informe(grabacion: dict) -> dict | None:

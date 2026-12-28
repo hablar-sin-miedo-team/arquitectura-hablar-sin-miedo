@@ -363,3 +363,33 @@ def test_no_se_ve_la_grabacion_de_otro_invitado(falsos):
 
     assert respuesta.status_code == 404
     assert respuesta.json()["detail"] == "No encontramos esa grabación."
+
+
+@pytest.mark.parametrize(
+    "palabras",
+    [
+        # Un tono de 3 segundos sin voz: Whisper devolvió solo "Música".
+        [{"word": "Música", "start": 0.0, "end": 0.5}],
+        # Silencio total: ninguna palabra.
+        [],
+        # Cuatro palabras en 2 segundos: no alcanza para medir el ritmo.
+        [{"word": "Hola", "start": i * 0.5, "end": i * 0.5 + 0.4} for i in range(4)],
+    ],
+)
+def test_sin_habla_suficiente_no_hay_puntaje_ni_nota(falsos, monkeypatch, palabras):
+    def transcribir(contenido, nombre):
+        return transcripcion.Transcripcion(texto="", palabras=palabras, duracion=3.0)
+
+    monkeypatch.setattr(transcripcion, "transcribir", transcribir)
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    ritmo = cuerpo["etapas"][1]
+    assert ritmo["puntaje"] is None
+    assert cuerpo["informe"] is None
+    assert cuerpo["estado"] == "error"
+    assert cuerpo["motivo"] == "No detectamos tu voz. Revisa el micrófono y graba de nuevo."
+    # No pierde su único intento: puede volver a grabar.
+    assert subir(c).status_code == 202

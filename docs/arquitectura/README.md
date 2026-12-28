@@ -15,6 +15,7 @@ microservicios, con enfoque DDD.
   ramas de trabajo y las carpetas por arquitectura.
 - [ADR-0010](adr/0010-pesos-de-la-nota.md): pesos de la nota general (voz, cuerpo y
   contenido), puntaje de velocidad y pausas, y niveles para mostrar la nota.
+- [ADR-0016](adr/0016-habla-minima.md): habla mínima para puntuar una grabación.
 - [ADR-0002](adr/0002-carpeta-por-arquitectura.md): por qué hay una carpeta por
   arquitectura en un solo repositorio.
 - [ADR-0001](adr/0001-ramas-por-arquitectura.md): una rama larga por arquitectura
