@@ -1,20 +1,31 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, CircleCheck, LoaderCircle, Mic, Video } from 'lucide-react'
-import { guardarConsentimiento } from './api/consentimiento'
+import { consultarConsentimiento, guardarConsentimiento, MENSAJE_ERROR } from './api/consentimiento'
 import { AlertBanner } from './componentes/AlertBanner'
 import { Button } from './componentes/Button'
 import { Checkbox } from './componentes/Checkbox'
 
 const medios = [
-  { Icono: Mic, titulo: 'Micrófono', detalle: 'Guardamos el audio para transcribir lo que dices y medir tu ritmo y tus pausas.' },
-  { Icono: Video, titulo: 'Cámara', detalle: 'Analizamos tu postura en tu dispositivo y guardamos solo los datos de movimiento.' },
+  { Icono: Mic, titulo: 'Micrófono', detalle: 'Guardamos el audio para transcribir lo que dices y medir tu ritmo, tus pausas, tus muletillas y tu tono.' },
+  { Icono: Video, titulo: 'Cámara', detalle: 'Analizamos tu postura en tu dispositivo y guardamos solo los datos de movimiento. El video no se sube.' },
 ]
 
 export function Consentimiento() {
   const [estado, setEstado] = useState<'inicio' | 'aceptado' | 'guardando' | 'error' | 'confirmado'>('inicio')
+  const [error, setError] = useState('')
+  const [consultando, setConsultando] = useState(true)
   const acepta = estado !== 'inicio'
   const enviando = estado === 'guardando'
   const bloqueado = useRef(false)
+
+  useEffect(() => {
+    const control = new AbortController()
+    consultarConsentimiento(control.signal)
+      .then(aceptado => { if (aceptado) setEstado('confirmado') })
+      .catch(() => { /* Si la consulta falla, se muestra el aviso. */ })
+      .finally(() => { if (!control.signal.aborted) setConsultando(false) })
+    return () => control.abort()
+  }, [])
 
   async function continuar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -24,11 +35,15 @@ export function Consentimiento() {
     try {
       await guardarConsentimiento()
       setEstado('confirmado')
-    } catch {
+    } catch (causa) {
+      // Los errores de red llegan como TypeError o DOMException, sin mensaje para la persona.
+      setError(causa instanceof Error && causa.name === 'Error' ? causa.message : MENSAJE_ERROR)
       bloqueado.current = false
       setEstado('error')
     }
   }
+
+  if (consultando) return <p role="status">Cargando…</p>
 
   if (estado === 'confirmado') {
     // HSM-10 sustituirá esta confirmación por el panel de grabación.
@@ -60,13 +75,14 @@ export function Consentimiento() {
           </li>
         ))}
       </ul>
-      <AlertBanner Tone="Info" Texto="El video se queda en tu dispositivo. La grabación no empieza al aceptar." />
+      <AlertBanner Tone="Info" Texto="Enviamos el audio a Groq para convertirlo en texto. Ese texto lo analiza una inteligencia artificial de Groq o de Gemini. Gemini puede usarlo para mejorar sus productos." />
+      <p className="text-body-small text-text-secondary">Si no aceptas, no se graba nada.</p>
       <div className="grid gap-(--space-md) border-t border-border-default pt-(--space-lg)">
         <Checkbox Texto="Acepto el uso de mi voz y mi cámara para este análisis."
           required checked={acepta} disabled={enviando}
           onChange={evento => setEstado(evento.target.checked ? 'aceptado' : 'inicio')}
         />
-        {estado === 'error' && <AlertBanner Tone="Danger" Texto="No pudimos confirmar tu consentimiento. Vuelve a intentarlo." />}
+        {estado === 'error' && <AlertBanner Tone="Danger" Texto={error} />}
         <Button type="submit"
           Texto={enviando ? 'Guardando…' : estado === 'error' ? 'Reintentar' : 'Aceptar y continuar'}
           Icono={enviando ? LoaderCircle : Check}
