@@ -1,6 +1,8 @@
-# Base de datos local para desarrollar y probar. Guía: supabase/README.md
-#   docker compose up -d       levanta la base (la primera vez aplica las migraciones)
-#   docker compose down -v     la borra, para crearla de nuevo con las migraciones
+# Todo el proyecto en local para desarrollar y probar. Guía: 1-monolito/README.md
+#   docker compose up          levanta la base, el backend y el frontend (http://localhost:5173)
+#   docker compose up -d db    levanta solo la base (la primera vez aplica las migraciones)
+#   docker compose down        lo apaga todo y conserva los datos
+#   docker compose down -v     borra la base, para crearla de nuevo con las migraciones
 services:
   db:
     # La misma versión de PostgreSQL que Supabase.
@@ -26,5 +28,46 @@ services:
       timeout: 3s
       retries: 30
 
+  # API de FastAPI en http://localhost:8000. Lee las claves del .env de la raíz.
+  backend:
+    build: 1-monolito/backend
+    depends_on:
+      db:
+        condition: service_healthy
+    working_dir: /repo/1-monolito/backend
+    volumes:
+      # El código se lee desde tu carpeta: al guardar un cambio, el servidor se reinicia solo.
+      - .:/repo
+    environment:
+      # Dentro de Docker la base se llama "db". Tiene prioridad sobre el DATABASE_URL del .env.
+      DATABASE_URL: postgresql://hsm:hsm@db:5432/hsm
+      # En Windows los cambios de archivos no llegan a Docker como aviso: se revisan cada poco.
+      WATCHFILES_FORCE_POLLING: "true"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
+    ports:
+      - "8000:8000"
+
+  # App de React en http://localhost:5173. Reenvía /api al backend.
+  frontend:
+    image: node:24-slim
+    depends_on:
+      - backend
+    working_dir: /repo/1-monolito/frontend
+    volumes:
+      - .:/repo
+      # Las dependencias de Linux van aparte, para no mezclarse con las de Windows.
+      - node_modules:/repo/1-monolito/frontend/node_modules
+    environment:
+      API_URL: http://backend:8000
+      VITE_SONDEO: "1"
+    # Instala las dependencias solo si cambió package-lock.json.
+    command: >-
+      sh -c 'h=$$(sha1sum package-lock.json);
+      [ "$$h" = "$$(cat node_modules/.huella 2>/dev/null)" ] || { npm ci && echo "$$h" > node_modules/.huella; };
+      exec npm run dev -- --host 0.0.0.0'
+    ports:
+      - "5173:5173"
+
 volumes:
   datos:
+  node_modules:
