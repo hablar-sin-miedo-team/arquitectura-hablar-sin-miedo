@@ -1,6 +1,6 @@
 # ADR-0015: Orden y numeración de las arquitecturas
 
-- **Estado:** propuesta
+- **Estado:** aceptada
 - **Fecha:** 2026-12-25
 - **Carpeta(s) afectadas:** 1-monolito / 2-modular / 3-hexagonal / 4-microservicios / docs
 
