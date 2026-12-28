@@ -245,6 +245,22 @@ def test_si_quedo_atascada_al_consultarla_pasa_a_error(falsos):
     }
 
 
+def test_si_la_reemplazan_mientras_se_cierra_responde_404(falsos, monkeypatch):
+    # Caso de Erick en el #40: el invitado la reemplaza desde otra pestaña justo cuando
+    # esta petición la cierra por atascada; al volver a buscarla ya no existe.
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+    next(iter(falsos.grabaciones.values())).update(estado="procesando", atascada=True)
+    monkeypatch.setattr(
+        repositorio, "cerrar_atascada", lambda gid: falsos.grabaciones.pop(gid, None)
+    )
+
+    respuesta = c.get(f"/api/grabaciones/{grabacion_id}")
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["detail"] == "No encontramos esa grabación."
+
+
 def test_un_invitado_graba_una_sola_vez(falsos):
     c = cliente()
     subir(c)
