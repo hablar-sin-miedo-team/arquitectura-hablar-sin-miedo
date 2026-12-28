@@ -22,12 +22,18 @@ PAUSA_MINIMA = 0.5  # menos de esto no cuenta como pausa
 PAUSA_MAXIMA_NORMAL = 2.0  # de 0.5 a 2 s es "normal"
 PAUSA_MAXIMA_LARGA = 3.0  # más de 2 y hasta 3 s es "larga"; más es "muy_larga"
 
+# --- Habla mínima para puntuar. Con menos, el ritmo no dice nada: en un audio sin voz,
+# Whisper puede inventar una palabra suelta. ---
+PALABRAS_MINIMAS = 10
+SEGUNDOS_MINIMOS = 5.0  # de la primera palabra a la última
+
 # --- Puntaje de 0 a 100 (ADR-0010). ---
 PUNTAJE_POR_CATEGORIA = {"lento": 70, "ideal": 100, "algo_rapido": 70, "muy_rapido": 40}
 DESCUENTO_PAUSA_LARGA = 5
 DESCUENTO_PAUSA_MUY_LARGA = 10
 
-SIN_DATOS = "sin_datos"
+SIN_DATOS = "sin_datos"  # no hay ninguna palabra
+SIN_VOZ = "sin_voz"  # hay palabras, pero no alcanzan para puntuar
 TIPOS_DE_PAUSA = ("normal", "larga", "muy_larga")
 
 MENSAJES = {
@@ -36,6 +42,7 @@ MENSAJES = {
     "algo_rapido": "Vas un poco rápido; baja un poco la velocidad.",
     "muy_rapido": "Hablas muy rápido, quizás por los nervios. Respira y haz pausas.",
     SIN_DATOS: "No encontramos palabras en la grabación para medir tu velocidad.",
+    SIN_VOZ: "No detectamos tu voz.",
 }
 
 
@@ -133,8 +140,8 @@ def contar_pausas_por_tipo(pausas: list[Pausa]) -> dict[str, int]:
 
 
 def calcular_puntaje(categoria: str, pausas_por_tipo: dict[str, int]) -> int | None:
-    """Promedio del puntaje de velocidad y el de pausas; None si no hubo palabras."""
-    if categoria == SIN_DATOS:
+    """Promedio del puntaje de velocidad y el de pausas; None si no hubo habla suficiente."""
+    if categoria in (SIN_DATOS, SIN_VOZ):
         return None
     descuento = (
         pausas_por_tipo["larga"] * DESCUENTO_PAUSA_LARGA
@@ -169,7 +176,8 @@ def analizar_velocidad(palabras: list[dict] | None) -> ResultadoVelocidad:
         return resultado_sin_datos()
 
     ppm = calcular_ppm(len(limpias), duracion)
-    categoria = clasificar_velocidad(ppm)
+    hay_voz = len(limpias) >= PALABRAS_MINIMAS and duracion >= SEGUNDOS_MINIMOS
+    categoria = clasificar_velocidad(ppm) if hay_voz else SIN_VOZ
     pausas = detectar_pausas(limpias)
     pausas_por_tipo = contar_pausas_por_tipo(pausas)
     return ResultadoVelocidad(

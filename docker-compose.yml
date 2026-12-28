@@ -1,0 +1,30 @@
+# Base de datos local para desarrollar y probar. Guía: supabase/README.md
+#   docker compose up -d       levanta la base (la primera vez aplica las migraciones)
+#   docker compose down -v     la borra, para crearla de nuevo con las migraciones
+services:
+  db:
+    # La misma versión de PostgreSQL que Supabase.
+    image: postgres:17
+    container_name: hsm-db
+    environment:
+      # Solo para la base local; no son claves de Supabase.
+      POSTGRES_USER: hsm
+      POSTGRES_PASSWORD: hsm
+      POSTGRES_DB: hsm
+    ports:
+      # 5433 en tu equipo, para no chocar con un PostgreSQL ya instalado.
+      - "5433:5432"
+    volumes:
+      # Al crear la base por primera vez, aplica los .sql en orden alfabético.
+      - ./supabase/migrations:/docker-entrypoint-initdb.d:ro
+      # Pruebas de reglas, para ejecutarlas dentro del contenedor.
+      - ./supabase/pruebas:/pruebas:ro
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hsm -d hsm"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  datos:

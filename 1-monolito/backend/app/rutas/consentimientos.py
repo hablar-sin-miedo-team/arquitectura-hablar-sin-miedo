@@ -1,9 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, HTTPException, Response
+from fastapi import APIRouter, Cookie, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from app.servicios import consentimiento
+from app.servicios import consentimiento, limites
 
 router = APIRouter()
 
@@ -20,14 +20,42 @@ class Consentimiento(BaseModel):
 @router.post("/consentimientos")
 def crear_consentimiento(
     datos: Consentimiento,
+    peticion: Request,
     respuesta: Response,
     invitado: Annotated[str | None, Cookie()] = None,
 ) -> dict[str, bool]:
     try:
-        invitado = consentimiento.aceptar(datos.voz, datos.camara, invitado)
+        token = consentimiento.aceptar(
+            datos.voz, datos.camara, invitado, _ip_del_visitante(peticion)
+        )
     except consentimiento.ConsentimientoIncompleto as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    except limites.DemasiadosInvitados as error:
+        raise HTTPException(status_code=429, detail=str(error)) from error
     respuesta.set_cookie(
-        "invitado", invitado, max_age=UN_DIA, httponly=True, secure=True, samesite="lax"
+        "invitado", token, max_age=UN_DIA, httponly=True, secure=True, samesite="lax"
     )
     return {"aceptado": True}
+
+
+@router.get("/consentimientos/actual")
+def consentimiento_actual(
+    invitado: Annotated[str | None, Cookie()] = None,
+) -> dict[str, bool | str]:
+    """Si ya aceptó la versión vigente, la pantalla no vuelve a mostrar el aviso."""
+    if consentimiento.acepto(invitado):
+        return {"aceptado": True, "version": consentimiento.VERSION_VIGENTE}
+    return {"aceptado": False}
+
+
+def _ip_del_visitante(peticion: Request) -> str:
+    """La IP de quien visita, no la del proxy de Render (RN-36).
+
+    Delante de Render está Cloudflare, que pone CF-Connecting-IP y no deja que el visitante
+    la cambie. Si no viene (en local no hay Cloudflare), vale la IP de la conexión.
+    X-Forwarded-For no se usa: el visitante puede inventar sus primeros valores y saltarse
+    el límite (revisión de Jostin y Erick en el #41).
+    """
+    if ip := peticion.headers.get("cf-connecting-ip"):
+        return ip.strip()
+    return peticion.client.host if peticion.client else ""

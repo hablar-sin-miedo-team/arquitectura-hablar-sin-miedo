@@ -2,7 +2,7 @@
 
 - **Estado:** propuesta / aceptada / reemplazada
 - **Fecha:** AAAA-MM-DD
-- **Carpeta(s) afectadas:** 1-monolito / 2-modular / 3-microservicios / docs / .github
+- **Carpeta(s) afectadas:** 1-monolito / 2-modular / 3-hexagonal / 4-microservicios / docs / .github
 
 ## Contexto
 ¿Qué problema o necesidad hay? ¿Qué restricciones tenemos (tiempo, equipo, herramientas)?

@@ -15,12 +15,16 @@ classDiagram
     }
     class Consentimiento {
         +string tipo
+        +string versionTexto
         +datetime aceptadoEn
     }
     class Documento {
         +string tipo
         +string rutaArchivo
         +string textoExtraido
+    }
+    class Exposicion {
+        +string titulo
     }
     class Grabacion {
         +UUID id
@@ -32,6 +36,8 @@ classDiagram
     class EtapaAnalisis {
         +string tipo
         +string estado
+        +int puntaje
+        +json resultado
         +string error
     }
     class Informe {
@@ -62,6 +68,8 @@ classDiagram
     Invitado "1" *-- "0..*" Consentimiento
     Usuario "1" *-- "0..*" Medalla
     Documento "0..1" <-- "0..*" Grabacion
+    Usuario "1" --> "0..*" Exposicion
+    Exposicion "0..1" o-- "1..*" Grabacion : intentos
     Grabacion "1" *-- "1..*" EtapaAnalisis
     Grabacion "1" --> "0..1" Informe
     Informe "1" *-- "0..*" Pregunta

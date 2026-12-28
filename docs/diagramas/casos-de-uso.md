@@ -21,7 +21,7 @@ flowchart LR
         C9([Borrar mis grabaciones])
     end
 
-    I --- C1 & C2 & C3 & C4 & C5
+    I --- C1 & C3 & C4 & C5
     U --- C1 & C2 & C3 & C4 & C6 & C7 & C8 & C9
     C3 --- IA
     C6 --- IA
