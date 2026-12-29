@@ -16,7 +16,7 @@ El diseño DDD tiene además `contenido`. Un módulo se crea cuando tiene códig
 
 ## Límites entre módulos
 - Un módulo solo importa el `api.py` de otro, **nunca sus archivos internos**.
-- Si otro módulo necesita algo nuevo, se expone en el `api.py` del dueño.
+- Si otro módulo necesita algo nuevo, se expone en el `api.py` del dueño: funciones y datos sueltos, no archivos enteros.
 - `compartido/` (configuración, conexión, salud) no importa ningún módulo.
 - `main.py` une los módulos: es el único que importa las rutas de todos.
 - `pruebas/test_limites_modulos.py` comprueba estas reglas.
