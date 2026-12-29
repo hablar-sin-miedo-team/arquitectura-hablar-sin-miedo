@@ -4,7 +4,11 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.servicios.medallas import FechaSinZona, contar_racha_maxima, gana_medalla_constancia
+from app.modulos.entrenamiento.servicios.medallas import (
+    FechaSinZona,
+    contar_racha_maxima,
+    gana_medalla_constancia,
+)
 
 
 def en_utc(mes: int, dia: int, hora: int = 15, anio: int = 2027) -> datetime:

@@ -110,8 +110,15 @@ jobs:
         if: steps.detectar.outputs.hay == 'true'
         working-directory: ${{ matrix.carpeta }}/backend
         run: |
-          if grep -rnE '^\s*(from|import)\s+(app\.(repositorios|modelos)|\.\.?(repositorios|modelos))\b' app/rutas --include='*.py'; then
-            echo "::error::Las rutas no pueden importar desde app.repositorios ni app.modelos. Usa un servicio."
+          # 1-monolito guarda las rutas en app/rutas/; los módulos, en rutas.py.
+          mapfile -t rutas < <(find app -path '*/rutas/*.py' -o -name rutas.py)
+          if [ "${#rutas[@]}" -eq 0 ]; then
+            echo "::error::No se encontró ninguna ruta que revisar. Actualiza la regla de capas."
+            exit 1
+          fi
+          prohibido='(repositorios|modelos)\b'
+          if grep -nHE "^\s*((from|import)\s+[A-Za-z_.]*\b$prohibido|from\s+[A-Za-z_.]+\s+import\s.*\b$prohibido)" "${rutas[@]}"; then
+            echo "::error::Las rutas no pueden importar desde repositorios ni modelos. Usa un servicio."
             exit 1
           fi
           echo "Regla de capas OK."

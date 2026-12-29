@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import psycopg
 import pytest
 
-from app import config
+from app.compartido import config
 
 EQUIPO_LOCAL = {"localhost", "127.0.0.1", "db"}
 

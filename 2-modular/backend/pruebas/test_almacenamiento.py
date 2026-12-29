@@ -3,7 +3,7 @@
 import httpx2
 import pytest
 
-from app.integraciones import almacenamiento
+from app.modulos.practica.integraciones import almacenamiento
 
 RUTA = "grabaciones/123/audio.webm"
 

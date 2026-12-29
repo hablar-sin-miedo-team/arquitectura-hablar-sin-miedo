@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.servicios.velocidad import MENSAJES, analizar_velocidad, calcular_puntaje
+from app.modulos.analisis.servicios.velocidad import MENSAJES, analizar_velocidad, calcular_puntaje
 
 
 def palabras_seguidas(cantidad: int, duracion: float) -> list[dict]:
