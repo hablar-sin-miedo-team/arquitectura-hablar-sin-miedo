@@ -9,7 +9,7 @@ Cómo se mide y por qué: docs/investigacion/tono-y-nervios.md
 Categorías y puntaje de 0 a 100: docs/arquitectura/adr/0017-puntaje-del-tono.md
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import parselmouth
@@ -68,6 +68,21 @@ MONOTONO = "monotono"
 NERVIOSO = "nervioso"
 SIN_VOZ = "sin_voz"
 
+MENSAJES = {
+    ESTABLE: "Tu voz sonó segura y con buena entonación.",
+    MONOTONO: "Tu voz sonó un poco plana. Sube y baja el tono para remarcar las ideas importantes.",
+    NERVIOSO: "Se notan señales de nervios en tu voz. Respira hondo y habla con calma.",
+    SIN_VOZ: "No detectamos voz suficiente para medir tu tono.",
+}
+
+VOLUMEN_BAJO = -35.0  # dB: más bajo que esto, se sugiere hablar más fuerte
+CONSEJOS = {
+    "volumen_bajo": "Habla un poco más fuerte o acércate al micrófono.",
+    "saltos": "Tu voz se quebró algunas veces. Toma aire antes de las frases largas.",
+    "temblor": "Tu voz tembló un poco. Apoya bien los pies y suelta los hombros antes de empezar.",
+    "agitado": "Tu tono subió y bajó mucho. Prueba a mantener un tono más parejo.",
+}
+
 
 @dataclass
 class Medidas:
@@ -81,6 +96,17 @@ class Medidas:
     variacion_volumen_db: float | None
     jitter_por_ciento: float | None
     shimmer_por_ciento: float | None
+
+
+@dataclass
+class ResultadoTono:
+    """Resultado del análisis del tono, para el informe."""
+
+    categoria: str
+    mensaje: str
+    medidas: Medidas
+    consejos: list[str] = field(default_factory=list)
+    puntaje: int | None = None
 
 
 def trozos(onda: np.ndarray):
@@ -240,3 +266,32 @@ def calcular_puntaje(medidas: Medidas) -> int | None:
     if tiene_temblor(medidas):
         puntaje -= DESCUENTO_TEMBLOR
     return max(puntaje, 0)
+
+
+def elegir_consejos(medidas: Medidas) -> list[str]:
+    """Consejos sueltos según lo que se midió, además del mensaje de la categoría."""
+    if medidas.segundos_con_voz < SEGUNDOS_CON_VOZ_MINIMOS:
+        return []
+    consejos = []
+    if medidas.volumen_db is not None and medidas.volumen_db < VOLUMEN_BAJO:
+        consejos.append(CONSEJOS["volumen_bajo"])
+    if medidas.saltos_por_minuto > SALTOS_POR_MINUTO_ALGUNOS:
+        consejos.append(CONSEJOS["saltos"])
+    if tiene_temblor(medidas):
+        consejos.append(CONSEJOS["temblor"])
+    if tipo_de_rango(medidas.rango_semitonos) == "agitado":
+        consejos.append(CONSEJOS["agitado"])
+    return consejos
+
+
+def analizar_tono(onda: np.ndarray) -> ResultadoTono:
+    """Mide la voz y devuelve su categoría, mensaje, consejos y puntaje."""
+    medidas = medir(onda)
+    categoria = clasificar(medidas)
+    return ResultadoTono(
+        categoria=categoria,
+        mensaje=MENSAJES[categoria],
+        medidas=medidas,
+        consejos=elegir_consejos(medidas),
+        puntaje=calcular_puntaje(medidas),
+    )
