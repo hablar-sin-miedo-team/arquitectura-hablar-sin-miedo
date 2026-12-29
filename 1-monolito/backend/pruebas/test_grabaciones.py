@@ -11,6 +11,11 @@ from app.integraciones import almacenamiento, groq_whisper
 from app.main import app
 from app.repositorios import grabaciones as repositorio
 from app.servicios import audio, consentimiento, invitados, tono, transcripcion, velocidad
+from pruebas.sonidos import como_archivo, voz
+
+# Los de verdad, para la prueba con un audio real.
+ABRIR_DE_VERDAD = audio.abrir
+ANALIZAR_TONO_DE_VERDAD = tono.analizar_tono
 
 SESIONES = {"token-ana": "invitado-ana", "token-beto": "invitado-beto"}
 # 60 palabras en 30 segundos, sin silencios: 120 por minuto, ritmo ideal.
@@ -416,3 +421,89 @@ def test_sin_habla_suficiente_no_hay_puntaje_ni_nota(falsos, monkeypatch, palabr
     assert cuerpo["motivo"] == "No detectamos tu voz. Revisa el micrófono y graba de nuevo."
     # No pierde su único intento: puede volver a grabar.
     assert subir(c).status_code == 202
+
+
+# --- Tono (HSM-36) ---
+
+
+def test_el_tono_entra_en_la_nota_con_su_peso(falsos):
+    falsos.puntaje_tono = 60
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    # Velocidad 100 con peso 15 y tono 60 con peso 10: (1500 + 600) / 25 = 84.
+    assert cuerpo["informe"] == {
+        "nota_general": 84,
+        "recomendaciones": [velocidad.MENSAJES["ideal"], tono.MENSAJES["monotono"]],
+    }
+
+
+@pytest.mark.parametrize(
+    "fallo", [audio.AudioIlegible("No se pudo leer el audio."), RuntimeError("Praat falló")]
+)
+def test_si_falla_el_tono_la_grabacion_queda_lista_sin_el(falsos, fallo):
+    falsos.error_de_tono = fallo
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    # RN-25: se muestra lo que sí se analizó y el peso del tono se reparte.
+    assert cuerpo["estado"] == "listo"
+    assert cuerpo["etapas"][2] == {
+        "tipo": "tono",
+        "estado": "error",
+        "puntaje": None,
+        "resultado": None,
+    }
+    assert cuerpo["informe"]["nota_general"] == 100
+    assert cuerpo["motivo"] is None
+
+
+def test_si_no_hay_voz_para_el_tono_no_cuenta_en_la_nota(falsos):
+    falsos.puntaje_tono = None
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    assert cuerpo["estado"] == "listo"
+    assert cuerpo["etapas"][2]["estado"] == "error"
+    assert cuerpo["informe"]["recomendaciones"] == [velocidad.MENSAJES["ideal"]]
+
+
+def test_sin_habla_suficiente_el_tono_no_se_mide(falsos, monkeypatch):
+    pocas = [{"word": "Música", "start": 0.0, "end": 0.5}]
+    monkeypatch.setattr(
+        transcripcion,
+        "transcribir",
+        lambda contenido, nombre: transcripcion.Transcripcion("", pocas, 3.0),
+    )
+    llamadas = []
+    monkeypatch.setattr(tono, "analizar_tono", lambda onda: llamadas.append(onda))
+    c = cliente()
+    grabacion_id = subir(c).json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    assert cuerpo["estado"] == "error"
+    assert cuerpo["etapas"][2]["estado"] == "error"
+    assert llamadas == []
+
+
+def test_mide_el_tono_de_un_audio_de_verdad(falsos, monkeypatch):
+    monkeypatch.setattr(audio, "abrir", ABRIR_DE_VERDAD)
+    monkeypatch.setattr(tono, "analizar_tono", ANALIZAR_TONO_DE_VERDAD)
+    c = cliente()
+    # Un webm con Opus como el del navegador: 10 s de una voz plana a 150 Hz.
+    grabacion_id = subir(c, contenido=como_archivo(voz(150, 10))).json()["id"]
+
+    cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
+
+    etapa = cuerpo["etapas"][2]
+    assert etapa["estado"] == "listo"
+    assert etapa["resultado"]["categoria"] == "monotono"
+    assert etapa["resultado"]["medidas"]["altura_habitual_hz"] == pytest.approx(150, abs=2)
+    assert etapa["puntaje"] == 60
