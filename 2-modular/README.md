@@ -1,26 +1,29 @@
-# 1-monolito
+# 2-modular
 
-Primera arquitectura de "Hablar sin miedo": un **monolito por capas**. El backend
-(Python 3.12 + FastAPI) sirve la API en `/api` y también la app React ya compilada,
-así que en producción es un solo programa.
+Segunda arquitectura de "Hablar sin miedo": un **monolito modular**
+([ADR-0012](../docs/arquitectura/adr/0012-monolito-modular.md)). Sigue siendo un solo
+programa (Python 3.12 + FastAPI, que sirve la API en `/api` y la app React compilada),
+pero el backend se reparte en módulos con límites comprobados por una prueba.
 
 ```
-1-monolito/
+2-modular/
   backend/
     app/
-      main.py           crea la app, monta /api y sirve frontend/dist
-      config.py         lee variables de entorno (.env de la raíz)
-      rutas/            recibe peticiones (nunca toca la base)
-      servicios/        lógica de la app
-      repositorios/     acceso a la base de datos
-      modelos/          tablas y esquemas
-      integraciones/    llamadas a Groq, Gemini, Hugging Face
+      main.py           crea la app, une los módulos y sirve frontend/dist
+      compartido/       configuración, conexión a la base y salud
+      modulos/
+        identidad/      invitados, consentimiento y límites
+        practica/       grabaciones y su audio
+        analisis/       transcripción, velocidad, tono y nota
+        entrenamiento/  medallas y voz
     pruebas/            pruebas con pytest
     requirements.txt
   frontend/             React + Vite + TypeScript + Tailwind
 ```
 
-Reglas de capas: ver [AGENTS.md](AGENTS.md) y [CONTRIBUTING.md](../CONTRIBUTING.md).
+Cada módulo tiene lo que necesita de `api.py` (lo que otros pueden usar), `rutas.py`,
+`servicios/`, `repositorios.py` e `integraciones/`. Las reglas están en
+[AGENTS.md](AGENTS.md).
 
 ## Requisitos (Windows)
 - [Python 3.12](https://www.python.org/downloads/) (marca "Add python.exe to PATH" al instalar)
@@ -34,21 +37,9 @@ node --version
 npm --version
 ```
 
-## Todo con un comando (Docker)
-Si solo quieres usar la app, no hace falta instalar Python ni Node: basta Docker Desktop.
-Desde la raíz del repositorio, con Docker Desktop abierto:
-```powershell
-docker compose up
-```
-Levanta la base, el backend y el frontend. Abre http://localhost:5173. La primera vez tarda
-unos minutos porque descarga las imágenes e instala las dependencias.
-
-- Las claves se leen del `.env` de la raíz (paso 1). La base es siempre la local de Docker.
-- Al guardar un cambio en el código, el backend se reinicia y la página se actualiza sola.
-- `Ctrl + C` lo detiene. `docker compose down` lo apaga y conserva los datos; `down -v` los borra.
-- Si cambias `requirements.txt`, vuelve a construir el backend: `docker compose up --build`.
-
-Para correr las pruebas o el linter, sigue instalando el backend y el frontend como abajo.
+## Docker y despliegue
+`docker compose up` y Render usan todavía `1-monolito/`. Para correr esta carpeta, sigue los
+pasos de abajo. De Docker solo se usa la base: `docker compose up -d db`.
 
 ## 1. Variables de entorno
 Desde la raíz del repositorio:
@@ -78,7 +69,7 @@ contraseña. Los símbolos se codifican (`@` es `%40`, `#` es `%23`).
 
 ## 2. Backend
 ```powershell
-cd 1-monolito\backend
+cd 2-modular\backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -103,7 +94,7 @@ Abre http://localhost:8000/api/salud y debe responder `{"estado": "ok"}`.
 ## 3. Frontend
 En otra terminal:
 ```powershell
-cd 1-monolito\frontend
+cd 2-modular\frontend
 npm install
 npm run dev
 ```
@@ -112,7 +103,7 @@ así que conviene tener los dos corriendo.
 
 ## 4. Todo junto (como en producción)
 ```powershell
-cd 1-monolito\frontend
+cd 2-modular\frontend
 npm run build
 cd ..\backend
 .\.venv\Scripts\Activate.ps1
