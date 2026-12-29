@@ -10,6 +10,7 @@ Umbrales y fuentes: docs/investigacion/tono-y-nervios.md
 
 import numpy as np
 import parselmouth
+from parselmouth.praat import call
 
 from app.servicios.audio import TASA
 
@@ -34,6 +35,15 @@ SALTO_BRUSCO = 4.0
 # En el quiebre Praat suele dejar una o dos medidas sin voz: se comparan las dos medidas con
 # voz que lo rodean si están a 30 ms o menos. Más separadas ya es una pausa.
 HUECO_MAXIMO_DEL_SALTO = 0.03
+
+# --- Volumen, en dB respecto al máximo que admite el archivo (0 dB es el máximo). ---
+VENTANA_DE_VOLUMEN = 0.04  # segundos alrededor de cada medida con voz
+
+# --- Temblor (Praat): valores habituales de Praat para la voz al hablar. ---
+PERIODO_MINIMO = 0.0001  # segundos
+PERIODO_MAXIMO = 0.02  # segundos
+FACTOR_DE_PERIODO = 1.3  # dos vibraciones seguidas no pueden diferir más que esto
+FACTOR_DE_AMPLITUD = 1.6
 
 
 def trozos(onda: np.ndarray):
@@ -89,3 +99,43 @@ def contar_saltos(tiempos: np.ndarray, alturas: np.ndarray) -> int:
     cerca = np.diff(tiempos) <= HUECO_MAXIMO_DEL_SALTO + PASO / 2
     cambio = np.abs(12 * np.log2(alturas[1:] / alturas[:-1]))
     return int(np.count_nonzero(cerca & (cambio > SALTO_BRUSCO)))
+
+
+def medir_volumen(onda: np.ndarray, tiempos: np.ndarray, alturas: np.ndarray):
+    """Volumen promedio de la voz en dB y cuánto varía (sin contar los silencios)."""
+    con_voz = tiempos[alturas > 0]
+    if len(con_voz) == 0:
+        return None, None
+    # Suma acumulada de los cuadrados: da la energía de cada ventana sin recorrerla.
+    acumulada = np.concatenate([[0.0], np.cumsum(onda.astype(np.float64) ** 2)])
+    media = int(VENTANA_DE_VOLUMEN / 2 * TASA)
+    centro = np.round(con_voz * TASA).astype(int)
+    inicio = np.clip(centro - media, 0, len(onda))
+    fin = np.clip(centro + media, 0, len(onda))
+    energia = (acumulada[fin] - acumulada[inicio]) / np.maximum(fin - inicio, 1)
+    decibelios = 10 * np.log10(np.maximum(energia, 1e-12))
+    return round(float(np.mean(decibelios)), 1), round(float(np.std(decibelios)), 1)
+
+
+def medir_temblor(onda: np.ndarray):
+    """Jitter y shimmer en %: cuánto cambian la duración y la fuerza de cada vibración.
+
+    Se miden por trozos y se promedian según cuántas vibraciones tiene cada uno.
+    """
+    jitters, shimmers, pesos = [], [], []
+    for _, sonido in trozos(onda):
+        vibraciones = call(sonido, "To PointProcess (periodic, cc)", ALTURA_MINIMA, ALTURA_MAXIMA)
+        cuantas = call(vibraciones, "Get number of points")
+        if cuantas < 3:
+            continue
+        rango = (0, 0, PERIODO_MINIMO, PERIODO_MAXIMO, FACTOR_DE_PERIODO)
+        jitter = call(vibraciones, "Get jitter (local)", *rango)
+        shimmer = call([sonido, vibraciones], "Get shimmer (local)", *rango, FACTOR_DE_AMPLITUD)
+        if np.isfinite(jitter) and np.isfinite(shimmer):
+            jitters.append(jitter)
+            shimmers.append(shimmer)
+            pesos.append(cuantas)
+    if not pesos:
+        return None, None
+    jitter, shimmer = np.average(jitters, weights=pesos), np.average(shimmers, weights=pesos)
+    return round(float(jitter) * 100, 2), round(float(shimmer) * 100, 2)
