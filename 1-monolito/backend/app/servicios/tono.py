@@ -31,6 +31,9 @@ PERCENTIL_GRAVE = 10
 PERCENTIL_AGUDO = 90
 # Cambio en 10 ms que ya no es entonación sino un quiebre de la voz (un "gallo").
 SALTO_BRUSCO = 4.0
+# En el quiebre Praat suele dejar una o dos medidas sin voz: se comparan las dos medidas con
+# voz que lo rodean si están a 30 ms o menos. Más separadas ya es una pausa.
+HUECO_MAXIMO_DEL_SALTO = 0.03
 
 
 def trozos(onda: np.ndarray):
@@ -79,8 +82,10 @@ def rango_en_semitonos(semitonos: np.ndarray) -> float:
     return round(float(agudo - grave), 1)
 
 
-def contar_saltos(alturas: np.ndarray) -> int:
-    """Saltos bruscos: dos medidas seguidas con voz que se separan más de SALTO_BRUSCO."""
-    seguidas = (alturas[:-1] > 0) & (alturas[1:] > 0)
-    antes, despues = alturas[:-1][seguidas], alturas[1:][seguidas]
-    return int(np.count_nonzero(np.abs(12 * np.log2(despues / antes)) > SALTO_BRUSCO))
+def contar_saltos(tiempos: np.ndarray, alturas: np.ndarray) -> int:
+    """Saltos bruscos: dos medidas con voz casi seguidas que se separan más de SALTO_BRUSCO."""
+    con_voz = alturas > 0
+    tiempos, alturas = tiempos[con_voz], alturas[con_voz]
+    cerca = np.diff(tiempos) <= HUECO_MAXIMO_DEL_SALTO + PASO / 2
+    cambio = np.abs(12 * np.log2(alturas[1:] / alturas[:-1]))
+    return int(np.count_nonzero(cerca & (cambio > SALTO_BRUSCO)))
