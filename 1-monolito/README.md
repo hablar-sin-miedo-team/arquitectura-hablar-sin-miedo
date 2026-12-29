@@ -34,6 +34,22 @@ node --version
 npm --version
 ```
 
+## Todo con un comando (Docker)
+Si solo quieres usar la app, no hace falta instalar Python ni Node: basta Docker Desktop.
+Desde la raíz del repositorio, con Docker Desktop abierto:
+```powershell
+docker compose up
+```
+Levanta la base, el backend y el frontend. Abre http://localhost:5173. La primera vez tarda
+unos minutos porque descarga las imágenes e instala las dependencias.
+
+- Las claves se leen del `.env` de la raíz (paso 1). La base es siempre la local de Docker.
+- Al guardar un cambio en el código, el backend se reinicia y la página se actualiza sola.
+- `Ctrl + C` lo detiene. `docker compose down` lo apaga y conserva los datos; `down -v` los borra.
+- Si cambias `requirements.txt`, vuelve a construir el backend: `docker compose up --build`.
+
+Para correr las pruebas o el linter, sigue instalando el backend y el frontend como abajo.
+
 ## 1. Variables de entorno
 Desde la raíz del repositorio:
 ```powershell
@@ -51,7 +67,7 @@ esqueleto no hace falta ninguna.
 | `GEMINI_API_KEY` | Texto y voz estándar | Google AI Studio |
 | `HF_TOKEN` | Voz clonada | Hugging Face, en *Settings → Access Tokens* |
 
-**Base de datos local:** con Docker Desktop abierto, `docker compose up -d` desde la raíz crea
+**Base de datos local:** con Docker Desktop abierto, `docker compose up -d db` desde la raíz crea
 una base con todas las tablas. `.env.example` ya apunta a ella. Ver
 [supabase/README.md](../supabase/README.md).
 
@@ -74,7 +90,7 @@ Correr las pruebas:
 ```powershell
 pytest
 ```
-Las pruebas de `pruebas/base/` usan la base local de Docker (`docker compose up -d`). Si no
+Las pruebas de `pruebas/base/` usan la base local de Docker (`docker compose up -d db`). Si no
 está levantada, o si `DATABASE_URL` no apunta a `localhost`, se saltan: así nunca escriben
 datos de prueba en Supabase.
 
