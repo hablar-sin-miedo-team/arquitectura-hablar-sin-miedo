@@ -1,6 +1,6 @@
 # ADR-0011: Diseño de dominio (DDD) sobre un monolito por capas
 
-- **Estado:** propuesta
+- **Estado:** aceptada
 - **Fecha:** 2026-12-22
 - **Carpeta(s) afectadas:** 1-monolito
 

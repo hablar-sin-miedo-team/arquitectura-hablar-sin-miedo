@@ -205,3 +205,25 @@ def test_palabras_solapadas_no_dan_pausa_negativa():
     assert resultado.pausas[0].inicio == 3.0
     assert resultado.pausas[0].duracion == 1.0
     assert resultado.duracion_segundos == 4.5
+
+
+# --- Habla suficiente ---
+
+
+@pytest.mark.parametrize(
+    ("cantidad", "duracion", "hay_voz"),
+    [(1, 0.5, False), (9, 6.0, False), (10, 4.9, False), (10, 5.0, True)],
+)
+def test_minimo_de_habla_para_puntuar(cantidad, duracion, hay_voz):
+    resultado = analizar_velocidad(palabras_seguidas(cantidad, duracion))
+
+    assert (resultado.categoria != "sin_voz") == hay_voz
+    assert (resultado.puntaje is not None) == hay_voz
+
+
+def test_sin_voz_suficiente_igual_cuenta_las_pausas():
+    resultado = analizar_velocidad(con_silencio(4.0))
+
+    assert resultado.categoria == "sin_voz"
+    assert resultado.mensaje == MENSAJES["sin_voz"]
+    assert resultado.pausas_por_tipo["muy_larga"] == 1

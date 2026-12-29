@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 test('no repite el aviso a quien ya aceptó', async ({ page }) => {
   await page.route('**/api/consentimientos/actual', r => r.fulfill({ json: { aceptado: true, version: '1.0' } }))
   await page.goto('/')
-  await expect(page.getByRole('status')).toContainText('Consentimiento aceptado')
+  await expect(page.getByRole('button', { name: 'Iniciar grabación' })).toBeVisible()
   await expect(page.getByRole('checkbox')).toHaveCount(0)
 })
 
@@ -51,7 +51,7 @@ test('envía una sola aceptación y espera la respuesta antes de avanzar', async
   await expect(page.getByRole('button', { name: 'Guardando…' })).toBeDisabled()
   await page.evaluate(() => document.forms[0].requestSubmit())
   espera.resolve()
-  await expect(page.getByRole('status')).toContainText('Consentimiento aceptado')
+  await expect(page.getByRole('button', { name: 'Iniciar grabación' })).toBeVisible()
   expect(envios).toHaveLength(1)
 })
 
@@ -68,5 +68,5 @@ test('en móvil permite reintentar y rechaza respuestas sin confirmación', asyn
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   }
   await page.getByRole('button').click()
-  await expect(page.getByRole('status')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Iniciar grabación' })).toBeVisible()
 })

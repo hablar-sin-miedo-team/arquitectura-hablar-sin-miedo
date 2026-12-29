@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Check, CircleCheck, LoaderCircle, Mic, Video } from 'lucide-react'
+import { Check, LoaderCircle, Mic, Video } from 'lucide-react'
 import { consultarConsentimiento, guardarConsentimiento, MENSAJE_ERROR } from './api/consentimiento'
 import { AlertBanner } from './componentes/AlertBanner'
 import { Button } from './componentes/Button'
@@ -10,18 +10,20 @@ const medios = [
   { Icono: Video, titulo: 'Cámara', detalle: 'Analizamos tu postura en tu dispositivo y guardamos solo los datos de movimiento. El video no se sube.' },
 ]
 
-export function Consentimiento() {
-  const [estado, setEstado] = useState<'inicio' | 'aceptado' | 'guardando' | 'error' | 'confirmado'>('inicio')
+export function Consentimiento({ alConfirmar }: { alConfirmar: () => void }) {
+  const [estado, setEstado] = useState<'inicio' | 'aceptado' | 'guardando' | 'error'>('inicio')
   const [error, setError] = useState('')
   const [consultando, setConsultando] = useState(true)
   const acepta = estado !== 'inicio'
   const enviando = estado === 'guardando'
   const bloqueado = useRef(false)
 
+  // Se guarda en una ref para consultar una sola vez, aunque el padre vuelva a dibujarse.
+  const confirmar = useRef(alConfirmar)
   useEffect(() => {
     const control = new AbortController()
     consultarConsentimiento(control.signal)
-      .then(aceptado => { if (aceptado) setEstado('confirmado') })
+      .then(aceptado => { if (aceptado) confirmar.current() })
       .catch(() => { /* Si la consulta falla, se muestra el aviso. */ })
       .finally(() => { if (!control.signal.aborted) setConsultando(false) })
     return () => control.abort()
@@ -34,7 +36,7 @@ export function Consentimiento() {
     setEstado('guardando')
     try {
       await guardarConsentimiento()
-      setEstado('confirmado')
+      alConfirmar()
     } catch (causa) {
       // Los errores de red llegan como TypeError o DOMException, sin mensaje para la persona.
       setError(causa instanceof Error && causa.name === 'Error' ? causa.message : MENSAJE_ERROR)
@@ -44,17 +46,6 @@ export function Consentimiento() {
   }
 
   if (consultando) return <p role="status">Cargando…</p>
-
-  if (estado === 'confirmado') {
-    // HSM-10 sustituirá esta confirmación por el panel de grabación.
-    return (
-      <section role="status" className="grid justify-items-center gap-(--space-md) text-center">
-        <CircleCheck aria-hidden="true" className="text-brand-primary" size={40} />
-        <h1 className="text-heading-h2">Consentimiento aceptado</h1>
-        <p className="text-body-medium text-text-secondary">La cámara y el micrófono siguen apagados.</p>
-      </section>
-    )
-  }
 
   return (
     <form onSubmit={continuar} className="grid gap-(--space-xl)" aria-labelledby="titulo">
