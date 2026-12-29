@@ -24,6 +24,14 @@ SEGUNDOS_POR_TROZO = 10
 # Un trozo final más corto que esto no tiene voz que medir.
 SEGUNDOS_MINIMOS_POR_TROZO = 0.1
 
+# --- Movimiento de la voz, en semitonos (12 semitonos = el doble de altura). ---
+# El rango va del 10 % más grave al 10 % más agudo de la voz: así no cuentan los pocos
+# errores de Praat, que a veces confunde la altura con el doble o la mitad.
+PERCENTIL_GRAVE = 10
+PERCENTIL_AGUDO = 90
+# Cambio en 10 ms que ya no es entonación sino un quiebre de la voz (un "gallo").
+SALTO_BRUSCO = 4.0
+
 
 def trozos(onda: np.ndarray):
     """Devuelve cada trozo de la onda como sonido de Praat, con su segundo de inicio."""
@@ -49,3 +57,30 @@ def medir_alturas(onda: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     if not alturas:
         return np.zeros(0), np.zeros(0)
     return np.concatenate(tiempos), np.concatenate(alturas)
+
+
+def a_semitonos(alturas: np.ndarray) -> np.ndarray:
+    """Pasa las alturas con voz a semitonos respecto a la altura habitual de la persona.
+
+    0 es su altura habitual (la mediana), +12 el doble y -12 la mitad. Así una voz grave y
+    una aguda se comparan igual: solo cuenta cuánto se mueve cada una.
+    """
+    con_voz = alturas[alturas > 0]
+    if len(con_voz) == 0:
+        return np.zeros(0)
+    return 12 * np.log2(con_voz / np.median(con_voz))
+
+
+def rango_en_semitonos(semitonos: np.ndarray) -> float:
+    """Cuánto sube y baja la voz: del tramo más grave al más agudo, en semitonos."""
+    if len(semitonos) == 0:
+        return 0.0
+    grave, agudo = np.percentile(semitonos, [PERCENTIL_GRAVE, PERCENTIL_AGUDO])
+    return round(float(agudo - grave), 1)
+
+
+def contar_saltos(alturas: np.ndarray) -> int:
+    """Saltos bruscos: dos medidas seguidas con voz que se separan más de SALTO_BRUSCO."""
+    seguidas = (alturas[:-1] > 0) & (alturas[1:] > 0)
+    antes, despues = alturas[:-1][seguidas], alturas[1:][seguidas]
+    return int(np.count_nonzero(np.abs(12 * np.log2(despues / antes)) > SALTO_BRUSCO))
