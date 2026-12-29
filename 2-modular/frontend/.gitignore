@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Modelo YOLO (se baja con scripts/descargar-modelo-pose.py)
+public/modelos/*.onnx
