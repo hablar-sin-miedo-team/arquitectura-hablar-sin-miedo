@@ -6,5 +6,11 @@ psycopg[binary]==3.3.11
 psycopg-pool==3.3.4
 python-multipart==0.0.37
 
+# Tono y nervios (HSM-36): PyAV abre el audio (trae ffmpeg dentro) y Parselmouth
+# es Praat desde Python. Sin librosa: ver docs/investigacion/tono-y-nervios.md
+av==19.1.0
+praat-parselmouth==0.4.7
+numpy==2.6.0
+
 # Pruebas
 pytest==9.2.0
