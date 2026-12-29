@@ -57,7 +57,7 @@ jobs:
 
       - name: Levantar la base y aplicar las migraciones
         run: |
-          if ! docker compose up -d --wait; then
+          if ! docker compose up -d --wait db; then
             docker compose logs db
             exit 1
           fi
