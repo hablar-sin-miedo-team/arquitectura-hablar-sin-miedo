@@ -21,8 +21,11 @@ Necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/) abie
 Desde la raíz del repositorio:
 
 ```powershell
-docker compose up -d
+docker compose up -d db
 ```
+
+`docker compose up`, sin `db`, levanta además el backend y el frontend (ver
+[1-monolito/README.md](../1-monolito/README.md)).
 
 La primera vez crea la base y aplica todas las migraciones. Queda en `localhost:5433`
 (usuario, contraseña y base: `hsm`). En tu `.env`:
@@ -37,14 +40,14 @@ DATABASE_URL=postgresql://hsm:hsm@localhost:5433/hsm
 | Entrar con psql | `docker compose exec db psql -U hsm -d hsm` |
 | Ver las tablas | `docker compose exec db psql -U hsm -d hsm -c "\dt"` |
 | Pasar las pruebas de reglas | `docker compose exec db psql -U hsm -d hsm -q -v ON_ERROR_STOP=1 -f /pruebas/reglas.sql` |
-| Apagarla (conserva los datos) | `docker compose stop` |
-| Borrarla y crearla de nuevo | `docker compose down -v` y luego `docker compose up -d` |
+| Apagarla (conserva los datos) | `docker compose stop db` |
+| Borrarla y crearla de nuevo | `docker compose down -v` y luego `docker compose up -d db` |
 
 Los comandos son para PowerShell. En Git Bash, antepón `MSYS_NO_PATHCONV=1` a los que usan `/pruebas`, porque Git Bash cambia las rutas que empiezan por `/`.
 
 Las migraciones se aplican solas **solo cuando la base se crea**. Si llega una migración
 nueva con `git pull`, bórrala y créala de nuevo con `docker compose down -v` y
-`docker compose up -d` (se pierden los datos locales, que son de prueba).
+`docker compose up -d db` (se pierden los datos locales, que son de prueba).
 
 En la base local no existe el Storage de Supabase: la parte del bucket de la migración no
 hace nada.

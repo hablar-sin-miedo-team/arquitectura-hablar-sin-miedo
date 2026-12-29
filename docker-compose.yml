@@ -14,8 +14,9 @@ services:
       POSTGRES_PASSWORD: hsm
       POSTGRES_DB: hsm
     ports:
-      # 5433 en tu equipo, para no chocar con un PostgreSQL ya instalado.
-      - "5433:5432"
+      # 5433 en tu equipo, para no chocar con un PostgreSQL ya instalado. Con 127.0.0.1 solo
+      # se abre en tu equipo, no al resto de la red (por ejemplo, el wifi de la universidad).
+      - "127.0.0.1:5433:5432"
     volumes:
       # Al crear la base por primera vez, aplica los .sql en orden alfabético.
       - ./supabase/migrations:/docker-entrypoint-initdb.d:ro
@@ -45,7 +46,7 @@ services:
       WATCHFILES_FORCE_POLLING: "true"
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   # App de React en http://localhost:5173. Reenvía /api al backend.
   frontend:
@@ -66,7 +67,7 @@ services:
       [ "$$h" = "$$(cat node_modules/.huella 2>/dev/null)" ] || { npm ci && echo "$$h" > node_modules/.huella; };
       exec npm run dev -- --host 0.0.0.0'
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
 
 volumes:
   datos:
