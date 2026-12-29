@@ -8,6 +8,8 @@ Es lógica local: no llama a ninguna API.
 Umbrales y fuentes: docs/investigacion/tono-y-nervios.md
 """
 
+from dataclasses import dataclass
+
 import numpy as np
 import parselmouth
 from parselmouth.praat import call
@@ -44,6 +46,20 @@ PERIODO_MINIMO = 0.0001  # segundos
 PERIODO_MAXIMO = 0.02  # segundos
 FACTOR_DE_PERIODO = 1.3  # dos vibraciones seguidas no pueden diferir más que esto
 FACTOR_DE_AMPLITUD = 1.6
+
+
+@dataclass
+class Medidas:
+    """Lo que se midió de la voz. Las medidas son None si no hubo voz."""
+
+    segundos_con_voz: float
+    altura_habitual_hz: float | None
+    rango_semitonos: float
+    saltos_por_minuto: float
+    volumen_db: float | None
+    variacion_volumen_db: float | None
+    jitter_por_ciento: float | None
+    shimmer_por_ciento: float | None
 
 
 def trozos(onda: np.ndarray):
@@ -139,3 +155,23 @@ def medir_temblor(onda: np.ndarray):
         return None, None
     jitter, shimmer = np.average(jitters, weights=pesos), np.average(shimmers, weights=pesos)
     return round(float(jitter) * 100, 2), round(float(shimmer) * 100, 2)
+
+
+def medir(onda: np.ndarray) -> Medidas:
+    """Todas las medidas de la voz de una grabación."""
+    tiempos, alturas = medir_alturas(onda)
+    con_voz = alturas[alturas > 0]
+    segundos_con_voz = round(len(con_voz) * PASO, 1)
+    minutos = segundos_con_voz / 60
+    volumen, variacion_volumen = medir_volumen(onda, tiempos, alturas)
+    jitter, shimmer = medir_temblor(onda)
+    return Medidas(
+        segundos_con_voz=segundos_con_voz,
+        altura_habitual_hz=round(float(np.median(con_voz))) if len(con_voz) else None,
+        rango_semitonos=rango_en_semitonos(a_semitonos(alturas)),
+        saltos_por_minuto=round(contar_saltos(tiempos, alturas) / minutos, 1) if minutos else 0.0,
+        volumen_db=volumen,
+        variacion_volumen_db=variacion_volumen,
+        jitter_por_ciento=jitter,
+        shimmer_por_ciento=shimmer,
+    )
