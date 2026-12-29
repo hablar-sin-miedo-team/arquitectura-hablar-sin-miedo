@@ -11,8 +11,11 @@ on:
       - "supabase/**"
       - "docker-compose.yml"
       - "1-monolito/backend/app/repositorios/**"
+      - "2-modular/backend/app/repositorios/**"
       - "1-monolito/backend/pruebas/base/**"
+      - "2-modular/backend/pruebas/base/**"
       - "1-monolito/backend/requirements.txt"
+      - "2-modular/backend/requirements.txt"
       - ".github/workflows/base-de-datos.yml"
   push:
     branches: [main, test, develop]
@@ -20,8 +23,11 @@ on:
       - "supabase/**"
       - "docker-compose.yml"
       - "1-monolito/backend/app/repositorios/**"
+      - "2-modular/backend/app/repositorios/**"
       - "1-monolito/backend/pruebas/base/**"
+      - "2-modular/backend/pruebas/base/**"
       - "1-monolito/backend/requirements.txt"
+      - "2-modular/backend/requirements.txt"
       - ".github/workflows/base-de-datos.yml"
 
 permissions:
@@ -33,9 +39,13 @@ concurrency:
 
 jobs:
   migraciones:
-    name: Migraciones y reglas
+    name: Migraciones y reglas (${{ matrix.carpeta }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false # El fallo de una carpeta no tapa el resultado de la otra
+      matrix:
+        carpeta: [1-monolito, 2-modular]
     steps:
       - uses: actions/checkout@v4
 
@@ -74,10 +84,10 @@ jobs:
         with:
           python-version: "3.12" # La misma que render.yaml
           cache: pip
-          cache-dependency-path: 1-monolito/backend/requirements.txt
+          cache-dependency-path: ${{ matrix.carpeta }}/backend/requirements.txt
 
       - name: Repositorios del backend contra la base
-        working-directory: 1-monolito/backend
+        working-directory: ${{ matrix.carpeta }}/backend
         env:
           DATABASE_URL: postgresql://hsm:hsm@localhost:5433/hsm
           HSM_EXIGIR_BASE: "1" # Si no hay base, falla en vez de saltarse.
