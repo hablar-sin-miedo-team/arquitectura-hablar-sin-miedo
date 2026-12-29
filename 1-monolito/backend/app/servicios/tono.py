@@ -23,6 +23,7 @@ PASO = 0.01  # una medida cada 10 ms
 
 # Praat no suelta el procesador mientras calcula. Por trozos de 10 s, el servidor atiende
 # las demás peticiones entre uno y otro (con 5 minutos de una vez se frenaba casi 1 s).
+# En cada unión se pierden 3 medidas (30 ms cada 10 s), que no cambian el resultado.
 SEGUNDOS_POR_TROZO = 10
 # Un trozo final más corto que esto no tiene voz que medir.
 SEGUNDOS_MINIMOS_POR_TROZO = 0.1
