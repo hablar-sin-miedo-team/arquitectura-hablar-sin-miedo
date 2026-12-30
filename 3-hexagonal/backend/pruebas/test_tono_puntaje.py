@@ -6,10 +6,17 @@ from dataclasses import asdict, replace
 import numpy as np
 import pytest
 
-from app.modulos.analisis.servicios import tono
+from app.modulos.analisis.adaptadores.salida import praat
+from app.modulos.analisis.dominio import tono
 from pruebas.sonidos import silencio, voz
 
+
 # Una voz natural: ni plana ni agitada, sin saltos ni temblor.
+def analizar_tono(onda):
+    """El recorrido completo: medir con Praat y evaluar en el dominio."""
+    return tono.evaluar(praat.medir(onda))
+
+
 NATURAL = tono.Medidas(
     segundos_con_voz=60.0,
     altura_habitual_hz=150,
@@ -102,7 +109,7 @@ def test_cada_senal_trae_su_consejo():
 
 
 def test_una_voz_plana_sale_monotona_con_su_mensaje():
-    resultado = tono.analizar_tono(voz(150, 10))
+    resultado = analizar_tono(voz(150, 10))
 
     assert resultado.categoria == "monotono"
     assert resultado.mensaje == tono.MENSAJES["monotono"]
@@ -111,14 +118,14 @@ def test_una_voz_plana_sale_monotona_con_su_mensaje():
 
 def test_una_voz_con_entonacion_sale_estable():
     # Sube y baja 4 semitonos una vez cada 2 segundos.
-    resultado = tono.analizar_tono(voz(lambda t: 150 * 2 ** (4 * np.sin(np.pi * t) / 12), 10))
+    resultado = analizar_tono(voz(lambda t: 150 * 2 ** (4 * np.sin(np.pi * t) / 12), 10))
 
     assert resultado.categoria == "estable"
     assert resultado.puntaje == 100
 
 
 def test_el_silencio_no_tiene_puntaje_ni_consejos():
-    resultado = tono.analizar_tono(silencio(5))
+    resultado = analizar_tono(silencio(5))
 
     assert resultado.categoria == "sin_voz"
     assert resultado.puntaje is None
@@ -126,7 +133,7 @@ def test_el_silencio_no_tiene_puntaje_ni_consejos():
 
 
 def test_el_resultado_se_puede_guardar_como_json():
-    resultado = asdict(tono.analizar_tono(voz(150, 6)))
+    resultado = asdict(analizar_tono(voz(150, 6)))
 
     # Se guarda en la columna jsonb de la etapa: sin tipos de numpy.
     assert json.loads(json.dumps(resultado)) == resultado

@@ -304,7 +304,7 @@ def _medir_tono(grabacion_id: UUID, contenido: bytes) -> None:
     """
     repositorio.empezar_etapa(grabacion_id, "tono")
     try:
-        resultado = analisis.analizar_tono(analisis.abrir(contenido))
+        resultado = analisis.analizar_tono(contenido)
     except Exception as error:
         registro.warning("Tono fallido en %s: %s", grabacion_id, error)
         repositorio.fallar_etapa(grabacion_id, "tono", str(error))

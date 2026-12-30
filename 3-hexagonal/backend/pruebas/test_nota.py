@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.modulos.analisis.servicios.nota import PESOS, PuntajeNoValido, calcular_nota, evaluar_nota
+from app.modulos.analisis.dominio.nota import PESOS, PuntajeNoValido, calcular_nota, evaluar_nota
 
 COMPLETO = {"velocidad": 80, "muletillas": 60, "tono": 70, "cuerpo": 90, "coherencia": 50}
 

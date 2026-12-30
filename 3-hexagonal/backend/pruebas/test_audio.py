@@ -1,9 +1,9 @@
-"""Pruebas de app/servicios/audio.py: abrir el audio con PyAV (HSM-36)."""
+"""Pruebas de el adaptador de audio: abrir el audio con PyAV (HSM-36)."""
 
 import numpy as np
 import pytest
 
-from app.modulos.analisis.servicios import audio
+from app.modulos.analisis.adaptadores.salida import audio
 from pruebas.sonidos import como_archivo, voz
 
 

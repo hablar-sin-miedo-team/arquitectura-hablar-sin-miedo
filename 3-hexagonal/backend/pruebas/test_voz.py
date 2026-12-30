@@ -1,6 +1,6 @@
 import pytest
 
-from app.modulos.entrenamiento.servicios.voz import elegir_voz
+from app.modulos.entrenamiento.dominio.voz import elegir_voz
 
 IDEAL = dict(
     tiene_cuenta=True,

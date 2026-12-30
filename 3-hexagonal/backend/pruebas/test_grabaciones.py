@@ -9,16 +9,15 @@ from psycopg import OperationalError
 
 from app.main import app
 from app.modulos.analisis import api as analisis
-from app.modulos.analisis.integraciones import groq_whisper
-from app.modulos.analisis.servicios import audio, tono, transcripcion, velocidad
+from app.modulos.analisis.adaptadores.salida import audio
+from app.modulos.analisis.dominio import tono, transcripcion, velocidad
 from app.modulos.identidad import api as identidad
 from app.modulos.practica import repositorios as repositorio
 from app.modulos.practica.integraciones import almacenamiento
 from pruebas.sonidos import como_archivo, voz
 
-# Los de verdad, para la prueba con un audio real.
-ABRIR_DE_VERDAD = audio.abrir
-ANALIZAR_TONO_DE_VERDAD = tono.analizar_tono
+# El de verdad, para la prueba con un audio real.
+ANALIZAR_TONO_DE_VERDAD = analisis.analizar_tono
 
 SESIONES = {"token-ana": "invitado-ana", "token-beto": "invitado-beto"}
 # 60 palabras en 30 segundos, sin silencios: 120 por minuto, ritmo ideal.
@@ -151,7 +150,6 @@ def falsos(monkeypatch):
     monkeypatch.setattr(almacenamiento, "guardar", f.guardar)
     monkeypatch.setattr(almacenamiento, "borrar", f.borrar)
     monkeypatch.setattr(analisis, "transcribir", f.transcribir)
-    monkeypatch.setattr(analisis, "abrir", lambda contenido: None)
     monkeypatch.setattr(analisis, "analizar_tono", f.analizar_tono)
     monkeypatch.setattr(identidad, "reconocer", SESIONES.get)
     monkeypatch.setattr(identidad, "acepto", lambda token: f.aceptado and token in SESIONES)
@@ -208,7 +206,7 @@ def test_analiza_transcripcion_velocidad_y_tono(falsos):
 
 
 def test_si_falla_la_transcripcion_la_grabacion_queda_en_error(falsos):
-    falsos.error_de_transcripcion = groq_whisper.ErrorTranscripcion("Groq no respondió")
+    falsos.error_de_transcripcion = transcripcion.ErrorTranscripcion("Groq no respondió")
     c = cliente()
     grabacion_id = subir(c).json()["id"]
 
@@ -238,7 +236,7 @@ def test_sin_consentimiento_vigente_responde_403(falsos):
 
 
 def test_si_el_analisis_fallo_puede_volver_a_grabar(falsos):
-    falsos.error_de_transcripcion = groq_whisper.ErrorTranscripcion("Groq no respondió")
+    falsos.error_de_transcripcion = transcripcion.ErrorTranscripcion("Groq no respondió")
     c = cliente()
     primera = subir(c).json()["id"]
     falsos.error_de_transcripcion = None
@@ -497,7 +495,6 @@ def test_sin_habla_suficiente_el_tono_no_se_mide(falsos, monkeypatch):
 
 
 def test_mide_el_tono_de_un_audio_de_verdad(falsos, monkeypatch):
-    monkeypatch.setattr(analisis, "abrir", ABRIR_DE_VERDAD)
     monkeypatch.setattr(analisis, "analizar_tono", ANALIZAR_TONO_DE_VERDAD)
     c = cliente()
     # Un webm con Opus como el del navegador: 10 s de una voz plana a 150 Hz.

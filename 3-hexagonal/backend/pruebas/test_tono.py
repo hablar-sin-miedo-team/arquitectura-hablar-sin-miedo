@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from app.modulos.analisis.servicios import tono
+from app.modulos.analisis.adaptadores.salida import praat as tono
 from pruebas.sonidos import silencio, voz
 
 

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.modulos.entrenamiento.servicios.medallas import (
+from app.modulos.entrenamiento.dominio.medallas import (
     FechaSinZona,
     contar_racha_maxima,
     gana_medalla_constancia,
