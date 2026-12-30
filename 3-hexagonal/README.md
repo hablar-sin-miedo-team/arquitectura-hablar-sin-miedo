@@ -1,29 +1,30 @@
-# 2-modular
+# 3-hexagonal
 
-Segunda arquitectura de "Hablar sin miedo": un **monolito modular**
-([ADR-0012](../docs/arquitectura/adr/0012-monolito-modular.md)). Sigue siendo un solo
-programa (Python 3.12 + FastAPI, que sirve la API en `/api` y la app React compilada),
-pero el backend se reparte en módulos con límites comprobados por una prueba.
+Tercera arquitectura de "Hablar sin miedo": **hexagonal** (puertos y adaptadores,
+[ADR-0013](../docs/arquitectura/adr/0013-arquitectura-hexagonal.md)). Sigue siendo un solo
+programa (Python 3.12 + FastAPI, que sirve la API en `/api` y la app React compilada) con los
+módulos de [2-modular](../2-modular/README.md), y cada módulo separa sus reglas de la web, la
+base de datos y los servicios externos.
 
 ```
-2-modular/
+3-hexagonal/
   backend/
     app/
-      main.py           crea la app, une los módulos y sirve frontend/dist
+      main.py           une cada puerto con su adaptador y crea la app
       compartido/       configuración, conexión a la base y salud
       modulos/
-        identidad/      invitados, consentimiento y límites
-        practica/       grabaciones y su audio
-        analisis/       transcripción, velocidad, tono y nota
-        entrenamiento/  medallas y voz
+        practica/
+          dominio/                reglas y errores, Python puro
+          aplicacion/             casos de uso y puertos.py
+          adaptadores/entrada/    rutas HTTP
+          adaptadores/salida/     base de datos y almacenamiento
     pruebas/            pruebas con pytest
     requirements.txt
   frontend/             React + Vite + TypeScript + Tailwind
 ```
 
-Cada módulo tiene lo que necesita de `api.py` (lo que otros pueden usar), `rutas.py`,
-`servicios/`, `repositorios.py` e `integraciones/`. Las reglas están en
-[AGENTS.md](AGENTS.md).
+Los módulos son `identidad`, `practica`, `analisis` y `entrenamiento`. Cada uno tiene solo las
+capas que necesita. Las reglas están en [AGENTS.md](AGENTS.md).
 
 ## Requisitos (Windows)
 - [Python 3.12](https://www.python.org/downloads/) (marca "Add python.exe to PATH" al instalar)
@@ -69,7 +70,7 @@ contraseña. Los símbolos se codifican (`@` es `%40`, `#` es `%23`).
 
 ## 2. Backend
 ```powershell
-cd 2-modular\backend
+cd 3-hexagonal\backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -94,7 +95,7 @@ Abre http://localhost:8000/api/salud y debe responder `{"estado": "ok"}`.
 ## 3. Frontend
 En otra terminal:
 ```powershell
-cd 2-modular\frontend
+cd 3-hexagonal\frontend
 npm install
 npm run dev
 ```
@@ -103,7 +104,7 @@ así que conviene tener los dos corriendo.
 
 ## 4. Todo junto (como en producción)
 ```powershell
-cd 2-modular\frontend
+cd 3-hexagonal\frontend
 npm run build
 cd ..\backend
 .\.venv\Scripts\Activate.ps1

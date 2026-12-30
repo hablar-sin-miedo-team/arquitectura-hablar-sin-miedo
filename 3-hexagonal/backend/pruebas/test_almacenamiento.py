@@ -1,11 +1,19 @@
 """Guardar y borrar audios: en la carpeta local o en Supabase Storage (con respuestas falsas)."""
 
+from pathlib import Path
+
 import httpx2
 import pytest
 
-from app.modulos.practica.integraciones import almacenamiento
+from app.modulos.practica.adaptadores.salida import almacenamiento
 
 RUTA = "grabaciones/123/audio.webm"
+
+
+def test_en_local_los_audios_van_a_la_carpeta_del_backend():
+    backend = Path(__file__).resolve().parents[1]
+
+    assert almacenamiento.CARPETA_LOCAL == backend / ".audios"
 
 
 @pytest.fixture

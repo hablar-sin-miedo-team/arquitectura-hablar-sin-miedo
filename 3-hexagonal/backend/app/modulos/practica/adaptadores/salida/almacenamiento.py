@@ -1,7 +1,7 @@
 """Dónde se guardan los audios de las grabaciones (HSM-32).
 
 - Con SUPABASE_URL y SUPABASE_SECRET_KEY: en el bucket privado `audios` de Supabase Storage.
-- Sin ellas (en tu equipo): en la carpeta 2-modular/backend/.audios/, que git ignora.
+- Sin ellas (en tu equipo): en la carpeta 3-hexagonal/backend/.audios/, que git ignora.
 
 El navegador nunca habla con Storage: solo el backend tiene la clave secreta.
 """
@@ -11,13 +11,10 @@ from pathlib import Path
 import httpx2
 
 from app.compartido import config
+from app.modulos.practica.dominio.grabacion import AlmacenamientoNoDisponible
 
 BUCKET = "audios"
-CARPETA_LOCAL = Path(__file__).resolve().parents[4] / ".audios"
-
-
-class AlmacenamientoNoDisponible(Exception):
-    """No se pudo guardar o borrar el audio."""
+CARPETA_LOCAL = Path(__file__).resolve().parents[5] / ".audios"
 
 
 def en_supabase() -> bool:

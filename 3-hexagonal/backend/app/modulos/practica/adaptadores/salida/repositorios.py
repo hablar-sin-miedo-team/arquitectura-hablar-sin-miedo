@@ -9,6 +9,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
 from app.compartido.conexion import conexion
+from app.modulos.practica.dominio.grabacion import MOTIVO_ATASCADA, YaExiste
 
 # Orden en que se muestran las etapas (el de la tabla etapas_analisis).
 ORDEN_ETAPAS = [
@@ -25,14 +26,9 @@ ORDEN_ETAPAS = [
 # Una grabación que sigue en procesando después de esto se da por atascada: el análisis
 # de 5 minutos de audio tarda menos de 1 (por ejemplo, Render reinició a la mitad).
 MINUTOS_PARA_ATASCADA = 10
-MOTIVO_ATASCADA = "Se interrumpió el análisis."
 _ATASCADA = (
     "(estado = 'procesando' and actualizado_en < now() - make_interval(mins => %(minutos)s))"
 )
-
-
-class YaExiste(Exception):
-    """El invitado ya tiene su grabación (RN-02)."""
 
 
 def grabacion_de_invitado(invitado_id: UUID) -> dict | None:

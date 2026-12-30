@@ -1,13 +1,12 @@
 """Invitados y sus consentimientos (agregado Invitado, contexto Identidad).
 
-Solo SQL: las reglas están en servicios/ y en la migración 0001.
+Adaptador de salida. Solo SQL: las reglas están en dominio/, aplicacion/ y la migración 0001.
 """
 
 from uuid import UUID
 
 from app.compartido.conexion import conexion
-
-TIPOS_CONSENTIMIENTO = ("voz", "camara")
+from app.modulos.identidad.dominio.invitado import TIPOS_CONSENTIMIENTO
 
 
 def crear(token_hash: str, version_consentimiento: str) -> UUID:

@@ -3,7 +3,7 @@
 import psycopg
 import pytest
 
-from app.modulos.identidad import repositorios as invitados
+from app.modulos.identidad.adaptadores.salida import repositorios as invitados
 
 
 def test_crear_un_invitado_con_sus_consentimientos(sql):

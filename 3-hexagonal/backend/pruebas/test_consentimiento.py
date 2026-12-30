@@ -9,10 +9,14 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
-from app.modulos.identidad import repositorios as repositorio
-from app.modulos.identidad.servicios import consentimiento, limites
-from app.modulos.identidad.servicios.invitados import hash_del_token
+from app.main import app, identidad
+from app.modulos.identidad.adaptadores.salida import repositorios as repositorio
+from app.modulos.identidad.aplicacion import limites
+from app.modulos.identidad.dominio.invitado import (
+    VERSION_VIGENTE,
+    DemasiadosInvitados,
+    hash_del_token,
+)
 
 cliente = TestClient(app)
 DATOS = {"voz": True, "camara": True}
@@ -78,8 +82,8 @@ def test_con_los_dos_permisos_guarda_y_crea_la_cookie(falso):
     assert "HttpOnly" in cookie
     assert "Max-Age=86400" in cookie
     assert falso.consentimientos == {
-        ("id-1", "voz", consentimiento.VERSION_VIGENTE),
-        ("id-1", "camara", consentimiento.VERSION_VIGENTE),
+        ("id-1", "voz", VERSION_VIGENTE),
+        ("id-1", "camara", VERSION_VIGENTE),
     }
 
 
@@ -130,7 +134,7 @@ def test_actual_sin_cookie_no_acepto():
 def test_actual_despues_de_aceptar():
     token = _aceptar().cookies["invitado"]
 
-    assert _actual(token) == {"aceptado": True, "version": consentimiento.VERSION_VIGENTE}
+    assert _actual(token) == {"aceptado": True, "version": VERSION_VIGENTE}
 
 
 def test_actual_con_cookie_inventada_no_acepto():
@@ -222,9 +226,9 @@ def test_muchas_peticiones_a_la_vez_no_se_saltan_el_limite(falso, monkeypatch):
 
     def aceptar():
         try:
-            consentimiento.aceptar(True, True, None, "1.1.1.1")
+            identidad.aceptar(True, True, None, "1.1.1.1")
             resultados.append("creado")
-        except limites.DemasiadosInvitados:
+        except DemasiadosInvitados:
             resultados.append("429")
 
     hilos = [threading.Thread(target=aceptar) for _ in range(30)]

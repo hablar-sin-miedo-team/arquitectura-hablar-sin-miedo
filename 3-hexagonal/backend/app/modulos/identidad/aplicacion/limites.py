@@ -2,7 +2,7 @@
 
 Cada invitado puede subir un audio de 25 MB y gastar la cuota gratis de Groq: sin límite,
 un script podría agotarla. El máximo por hora sale de config (INVITADOS_POR_HORA, 50 si
-no se pone): alcanza para un salón entero que sale a internet con la misma IP.
+no se pone) y lo pone main.py: alcanza para un salón entero que sale a internet con la misma IP.
 
 Se cuenta en la memoria del servidor, sin base: alcanza con el único servidor de Render.
 Si Render reinicia el servicio, la cuenta vuelve a cero.
@@ -11,9 +11,9 @@ Si Render reinicia el servicio, la cuenta vuelve a cero.
 import threading
 import time
 
-from app.compartido import config
+from app.modulos.identidad.dominio.invitado import DemasiadosInvitados
 
-INVITADOS_POR_HORA = config.INVITADOS_POR_HORA
+INVITADOS_POR_HORA = 50
 VENTANA_SEGUNDOS = 60 * 60
 # Pasado este número de conexiones guardadas se olvidan las que ya no tienen invitados en
 # la última hora, para que la memoria no crezca sin fin.
@@ -21,10 +21,6 @@ MAXIMO_DE_CONEXIONES = 10_000
 
 _creados: dict[str, list[float]] = {}
 _candado = threading.Lock()
-
-
-class DemasiadosInvitados(Exception):
-    """Esa conexión ya creó INVITADOS_POR_HORA invitados en la última hora."""
 
 
 def reservar(conexion: str) -> float:

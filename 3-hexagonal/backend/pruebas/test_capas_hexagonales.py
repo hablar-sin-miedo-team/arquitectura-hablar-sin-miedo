@@ -3,6 +3,7 @@
 1. `dominio/` es Python puro: solo la librería estándar y el dominio de su módulo.
 2. `aplicacion/` usa además su propia capa y el `api.py` de otro módulo.
 3. Los adaptadores de entrada no usan los de salida: los une `main.py`.
+4. `api.py` solo expone el dominio y la aplicación de su módulo.
 """
 
 import sys
@@ -15,7 +16,11 @@ from pruebas.test_limites_modulos import _importados
 APP = Path(__file__).resolve().parents[1] / "app"
 # Son de la librería estándar, pero hablan con el exterior.
 PROHIBIDOS = {"sqlite3", "socket", "http", "urllib", "os"}
-CAPAS_PERMITIDAS = {"dominio": {"dominio"}, "aplicacion": {"dominio", "aplicacion"}}
+CAPAS_PERMITIDAS = {
+    "dominio": {"dominio"},
+    "aplicacion": {"dominio", "aplicacion"},
+    "api.py": {"dominio", "aplicacion"},
+}
 
 
 def _permitido(nombre: str, modulo: str, capa: str) -> bool:
@@ -62,6 +67,8 @@ def test_las_capas_solo_dependen_hacia_adentro():
         ("aplicacion/a.py", "from app.modulos.practica.api import grabacion", True),
         ("aplicacion/a.py", "from fastapi import APIRouter", False),
         ("aplicacion/a.py", "from ..adaptadores.salida import groq_whisper", False),
+        ("api.py", "from app.modulos.analisis.aplicacion.analisis import Analisis", True),
+        ("api.py", "from app.modulos.analisis.adaptadores.salida import praat", False),
         ("adaptadores/entrada/a.py", "from fastapi import APIRouter", True),
         ("adaptadores/salida/a.py", "import httpx2", True),
         ("adaptadores/entrada/a.py", "from ..salida import groq_whisper", False),

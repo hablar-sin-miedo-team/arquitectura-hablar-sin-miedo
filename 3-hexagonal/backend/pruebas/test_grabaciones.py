@@ -7,13 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import OperationalError
 
-from app.main import app
-from app.modulos.analisis import api as analisis
+from app.main import analisis, app, identidad
 from app.modulos.analisis.adaptadores.salida import audio
 from app.modulos.analisis.dominio import tono, transcripcion, velocidad
-from app.modulos.identidad import api as identidad
-from app.modulos.practica import repositorios as repositorio
-from app.modulos.practica.integraciones import almacenamiento
+from app.modulos.practica.adaptadores.salida import almacenamiento
+from app.modulos.practica.adaptadores.salida import repositorios as repositorio
 from pruebas.sonidos import como_archivo, voz
 
 # El de verdad, para la prueba con un audio real.
