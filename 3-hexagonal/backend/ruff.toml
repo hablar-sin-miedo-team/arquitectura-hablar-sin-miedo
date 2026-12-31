@@ -1,0 +1,9 @@
+# Configuración de ruff (HSM-30). Solo se revisa el backend.
+# La línea de 100 caracteres es la que ya usa el código del equipo.
+target-version = "py312"
+line-length = 100
+
+[lint]
+# E/W: estilo de pycodestyle, F: errores reales (variables sin usar, imports rotos),
+# I: imports ordenados.
+select = ["E", "W", "F", "I"]

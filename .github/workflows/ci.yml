@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false # El fallo de una carpeta no tapa el resultado de la otra
       matrix:
-        carpeta: [1-monolito, 2-modular]
+        carpeta: [1-monolito, 2-modular, 3-hexagonal]
     steps:
       - uses: actions/checkout@v4
 
@@ -147,7 +147,7 @@ jobs:
     strategy:
       fail-fast: false # El fallo de una carpeta no tapa el resultado de la otra
       matrix:
-        carpeta: [1-monolito, 2-modular]
+        carpeta: [1-monolito, 2-modular, 3-hexagonal]
     steps:
       - uses: actions/checkout@v4
 
