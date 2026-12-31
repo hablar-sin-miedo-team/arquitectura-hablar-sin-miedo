@@ -1,6 +1,6 @@
 """Conexión a PostgreSQL: Supabase o la base local de Docker (DATABASE_URL).
 
-La comparten todos los repositorios. En 2-modular irá a app/compartido/.
+La comparten todos los repositorios.
 El pool se abre la primera vez que se usa, así que las pruebas sin base no lo necesitan.
 """
 

@@ -1,7 +1,7 @@
 """Dónde se guardan los audios de las grabaciones (HSM-32).
 
 - Con SUPABASE_URL y SUPABASE_SECRET_KEY: en el bucket privado `audios` de Supabase Storage.
-- Sin ellas (en tu equipo): en la carpeta 1-monolito/backend/.audios/, que git ignora.
+- Sin ellas (en tu equipo): en la carpeta 2-modular/backend/.audios/, que git ignora.
 
 El navegador nunca habla con Storage: solo el backend tiene la clave secreta.
 """

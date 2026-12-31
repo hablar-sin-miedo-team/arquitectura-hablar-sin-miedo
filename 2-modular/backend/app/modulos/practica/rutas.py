@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, File, Form, HTTPException, UploadFile
 
-from app.modulos.analisis.api import transcripcion
+from app.modulos.analisis.api import TAMANO_MAXIMO
 from app.modulos.practica.servicios import grabaciones
 
 router = APIRouter()
@@ -34,7 +34,7 @@ def crear_grabacion(
 ) -> dict[str, str]:
     """Recibe el audio, lo guarda y responde enseguida; el análisis sigue en segundo plano."""
     # Se lee un byte más del máximo: basta para saber si el audio se pasa de 25 MB.
-    contenido = audio.file.read(transcripcion.TAMANO_MAXIMO + 1)
+    contenido = audio.file.read(TAMANO_MAXIMO + 1)
     nombre = audio.filename or ""
     try:
         grabacion_id = grabaciones.crear(

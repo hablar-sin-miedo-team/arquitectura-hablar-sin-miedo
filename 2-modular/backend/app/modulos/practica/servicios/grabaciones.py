@@ -12,8 +12,8 @@ from datetime import UTC
 from pathlib import Path
 from uuid import UUID
 
-from app.modulos.analisis.api import audio, nota, tono, transcripcion, velocidad
-from app.modulos.identidad.api import consentimiento, invitados
+from app.modulos.analisis import api as analisis
+from app.modulos.identidad import api as identidad
 from app.modulos.practica import repositorios as repositorio
 from app.modulos.practica.integraciones import almacenamiento
 
@@ -108,10 +108,10 @@ def crear(
     4. La duración va de 1 a 300 segundos (422, RN-12). Nunca se guarda video (RN-10).
     5. Si algo falla después de subir el audio, el audio se borra: no queda nada a medias.
     """
-    invitado_id = invitados.reconocer(token)
+    invitado_id = identidad.reconocer(token)
     if invitado_id is None:
         raise SinSesion("Acepta el aviso de voz y cámara para empezar.")
-    if not consentimiento.acepto(token):
+    if not identidad.acepto(token):
         raise SinConsentimiento("Falta aceptar el uso de la voz y de la cámara.")
     if documento_id:
         raise SoloConCuenta("Para comparar con un documento necesitas una cuenta.")
@@ -183,7 +183,7 @@ def analizar(grabacion_id: UUID, contenido: bytes, nombre: str) -> None:
 
 def obtener(token: str | None, grabacion_id: str) -> dict:
     """Estado, análisis e informe de una grabación del invitado de esa cookie."""
-    invitado_id = invitados.reconocer(token)
+    invitado_id = identidad.reconocer(token)
     if invitado_id is None:
         raise SinSesion("Acepta el aviso de voz y cámara para empezar.")
     try:
@@ -232,7 +232,7 @@ def _validar_audio(contenido: bytes, nombre: str) -> str:
     extension = Path(nombre or "").suffix.lower()
     if extension not in TIPOS_DE_AUDIO:
         raise FormatoNoAdmitido("Formato de audio no admitido.")
-    if len(contenido) > transcripcion.TAMANO_MAXIMO:
+    if len(contenido) > analisis.TAMANO_MAXIMO:
         raise AudioDemasiadoGrande("El audio pesa más de 25 MB.")
     if not contenido:
         raise DatosNoValidos("El audio está vacío.")
@@ -255,7 +255,7 @@ def _leer_datos_cuerpo(texto: str | None) -> dict | None:
 def _transcribir(grabacion_id: UUID, contenido: bytes, nombre: str) -> list[dict] | None:
     repositorio.empezar_etapa(grabacion_id, "transcripcion")
     try:
-        resultado = transcripcion.transcribir(contenido, nombre)
+        resultado = analisis.transcribir(contenido, nombre)
     except Exception as error:
         registro.warning("Transcripción fallida en %s: %s", grabacion_id, error)
         repositorio.fallar_etapa(grabacion_id, "transcripcion", str(error))
@@ -285,7 +285,7 @@ def _medir_velocidad(grabacion_id: UUID, palabras: list[dict]) -> str:
     """
     repositorio.empezar_etapa(grabacion_id, "velocidad")
     try:
-        resultado = velocidad.analizar_velocidad(palabras)
+        resultado = analisis.analizar_velocidad(palabras)
     except Exception as error:
         registro.warning("Velocidad fallida en %s: %s", grabacion_id, error)
         repositorio.fallar_etapa(grabacion_id, "velocidad", str(error))
@@ -304,7 +304,7 @@ def _medir_tono(grabacion_id: UUID, contenido: bytes) -> None:
     """
     repositorio.empezar_etapa(grabacion_id, "tono")
     try:
-        resultado = tono.analizar_tono(audio.abrir(contenido))
+        resultado = analisis.analizar_tono(analisis.abrir(contenido))
     except Exception as error:
         registro.warning("Tono fallido en %s: %s", grabacion_id, error)
         repositorio.fallar_etapa(grabacion_id, "tono", str(error))
@@ -318,7 +318,7 @@ def _medir_tono(grabacion_id: UUID, contenido: bytes) -> None:
 def _informe(grabacion: dict) -> dict | None:
     """Nota general con los análisis que tienen puntaje (HSM-38) y sus mensajes."""
     etapas = [e for e in grabacion["etapas"] if e["estado"] == "listo"]
-    nota_general = nota.calcular_nota({e["tipo"]: e["puntaje"] for e in etapas})
+    nota_general = analisis.calcular_nota({e["tipo"]: e["puntaje"] for e in etapas})
     if nota_general is None:
         return None
     recomendaciones = [

@@ -8,9 +8,10 @@ from fastapi.testclient import TestClient
 from psycopg import OperationalError
 
 from app.main import app
+from app.modulos.analisis import api as analisis
 from app.modulos.analisis.integraciones import groq_whisper
 from app.modulos.analisis.servicios import audio, tono, transcripcion, velocidad
-from app.modulos.identidad.servicios import consentimiento, invitados
+from app.modulos.identidad import api as identidad
 from app.modulos.practica import repositorios as repositorio
 from app.modulos.practica.integraciones import almacenamiento
 from pruebas.sonidos import como_archivo, voz
@@ -149,11 +150,11 @@ def falsos(monkeypatch):
         monkeypatch.setattr(repositorio, nombre, getattr(f, nombre))
     monkeypatch.setattr(almacenamiento, "guardar", f.guardar)
     monkeypatch.setattr(almacenamiento, "borrar", f.borrar)
-    monkeypatch.setattr(transcripcion, "transcribir", f.transcribir)
-    monkeypatch.setattr(audio, "abrir", lambda contenido: None)
-    monkeypatch.setattr(tono, "analizar_tono", f.analizar_tono)
-    monkeypatch.setattr(invitados, "reconocer", SESIONES.get)
-    monkeypatch.setattr(consentimiento, "acepto", lambda token: f.aceptado and token in SESIONES)
+    monkeypatch.setattr(analisis, "transcribir", f.transcribir)
+    monkeypatch.setattr(analisis, "abrir", lambda contenido: None)
+    monkeypatch.setattr(analisis, "analizar_tono", f.analizar_tono)
+    monkeypatch.setattr(identidad, "reconocer", SESIONES.get)
+    monkeypatch.setattr(identidad, "acepto", lambda token: f.aceptado and token in SESIONES)
     return f
 
 
@@ -355,7 +356,7 @@ def test_un_invitado_graba_una_sola_vez(falsos):
 def test_rechaza_lo_que_no_cumple_las_reglas(
     falsos, monkeypatch, contenido, nombre, campos, codigo
 ):
-    monkeypatch.setattr(transcripcion, "TAMANO_MAXIMO", 10)
+    monkeypatch.setattr(analisis, "TAMANO_MAXIMO", 10)
 
     assert subir(cliente(), contenido, nombre, **campos).status_code == codigo
     assert falsos.grabaciones == {} and falsos.audios == {}
@@ -410,7 +411,7 @@ def test_sin_habla_suficiente_no_hay_puntaje_ni_nota(falsos, monkeypatch, palabr
     def transcribir(contenido, nombre):
         return transcripcion.Transcripcion(texto="", palabras=palabras, duracion=3.0)
 
-    monkeypatch.setattr(transcripcion, "transcribir", transcribir)
+    monkeypatch.setattr(analisis, "transcribir", transcribir)
     c = cliente()
     grabacion_id = subir(c).json()["id"]
 
@@ -479,12 +480,12 @@ def test_si_no_hay_voz_para_el_tono_no_cuenta_en_la_nota(falsos):
 def test_sin_habla_suficiente_el_tono_no_se_mide(falsos, monkeypatch):
     pocas = [{"word": "Música", "start": 0.0, "end": 0.5}]
     monkeypatch.setattr(
-        transcripcion,
+        analisis,
         "transcribir",
         lambda contenido, nombre: transcripcion.Transcripcion("", pocas, 3.0),
     )
     llamadas = []
-    monkeypatch.setattr(tono, "analizar_tono", lambda onda: llamadas.append(onda))
+    monkeypatch.setattr(analisis, "analizar_tono", lambda onda: llamadas.append(onda))
     c = cliente()
     grabacion_id = subir(c).json()["id"]
 
@@ -496,8 +497,8 @@ def test_sin_habla_suficiente_el_tono_no_se_mide(falsos, monkeypatch):
 
 
 def test_mide_el_tono_de_un_audio_de_verdad(falsos, monkeypatch):
-    monkeypatch.setattr(audio, "abrir", ABRIR_DE_VERDAD)
-    monkeypatch.setattr(tono, "analizar_tono", ANALIZAR_TONO_DE_VERDAD)
+    monkeypatch.setattr(analisis, "abrir", ABRIR_DE_VERDAD)
+    monkeypatch.setattr(analisis, "analizar_tono", ANALIZAR_TONO_DE_VERDAD)
     c = cliente()
     # Un webm con Opus como el del navegador: 10 s de una voz plana a 150 Hz.
     grabacion_id = subir(c, contenido=como_archivo(voz(150, 10))).json()["id"]
