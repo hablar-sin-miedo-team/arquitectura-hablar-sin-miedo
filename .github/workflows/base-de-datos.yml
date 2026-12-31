@@ -12,11 +12,15 @@ on:
       - "docker-compose.yml"
       - "1-monolito/backend/app/repositorios/**"
       - "2-modular/backend/app/**/repositorios.py"
+      - "3-hexagonal/backend/app/**/repositorios.py"
       - "2-modular/backend/app/compartido/conexion.py"
+      - "3-hexagonal/backend/app/compartido/conexion.py"
       - "1-monolito/backend/pruebas/base/**"
       - "2-modular/backend/pruebas/base/**"
+      - "3-hexagonal/backend/pruebas/base/**"
       - "1-monolito/backend/requirements.txt"
       - "2-modular/backend/requirements.txt"
+      - "3-hexagonal/backend/requirements.txt"
       - ".github/workflows/base-de-datos.yml"
   push:
     branches: [main, test, develop]
@@ -25,11 +29,15 @@ on:
       - "docker-compose.yml"
       - "1-monolito/backend/app/repositorios/**"
       - "2-modular/backend/app/**/repositorios.py"
+      - "3-hexagonal/backend/app/**/repositorios.py"
       - "2-modular/backend/app/compartido/conexion.py"
+      - "3-hexagonal/backend/app/compartido/conexion.py"
       - "1-monolito/backend/pruebas/base/**"
       - "2-modular/backend/pruebas/base/**"
+      - "3-hexagonal/backend/pruebas/base/**"
       - "1-monolito/backend/requirements.txt"
       - "2-modular/backend/requirements.txt"
+      - "3-hexagonal/backend/requirements.txt"
       - ".github/workflows/base-de-datos.yml"
 
 permissions:
@@ -47,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false # El fallo de una carpeta no tapa el resultado de la otra
       matrix:
-        carpeta: [1-monolito, 2-modular]
+        carpeta: [1-monolito, 2-modular, 3-hexagonal]
     steps:
       - uses: actions/checkout@v4
 
