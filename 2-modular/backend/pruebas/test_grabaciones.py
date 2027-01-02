@@ -158,6 +158,13 @@ def falsos(monkeypatch):
     return f
 
 
+SIN_MULETILLAS = "¡Muy bien! Casi no usaste muletillas."
+
+
+def etapa_de(informe: dict, tipo: str) -> dict:
+    return next(e for e in informe["etapas"] if e["tipo"] == tipo)
+
+
 def cliente(token: str | None = "token-ana") -> TestClient:
     return TestClient(app, cookies={"invitado": token} if token else None)
 
@@ -180,7 +187,7 @@ def test_guarda_el_audio_y_responde_202(falsos):
     }
 
 
-def test_analiza_transcripcion_velocidad_y_tono(falsos):
+def test_analiza_transcripcion_velocidad_muletillas_y_tono(falsos):
     c = cliente()
     grabacion_id = subir(c).json()["id"]
 
@@ -191,7 +198,8 @@ def test_analiza_transcripcion_velocidad_y_tono(falsos):
     assert cuerpo["estado"] == "listo"
     assert cuerpo["duracion_segundos"] == 30
     assert cuerpo["creado_en"] == "2026-12-27T15:04:05Z"
-    transcrito, ritmo, voz = cuerpo["etapas"]
+    transcrito, ritmo, muleta, voz = cuerpo["etapas"]
+    assert muleta["tipo"] == "muletillas" and muleta["puntaje"] == 100
     assert transcrito["tipo"] == "transcripcion" and transcrito["estado"] == "listo"
     assert transcrito["puntaje"] is None
     assert transcrito["resultado"]["texto"] == "Buenos días a todos."
@@ -203,7 +211,11 @@ def test_analiza_transcripcion_velocidad_y_tono(falsos):
     assert voz["puntaje"] == 100
     assert cuerpo["informe"] == {
         "nota_general": 100,
-        "recomendaciones": [velocidad.MENSAJES["ideal"], tono.MENSAJES["estable"]],
+        "recomendaciones": [
+            velocidad.MENSAJES["ideal"],
+            SIN_MULETILLAS,
+            tono.MENSAJES["estable"],
+        ],
     }
 
 
@@ -215,7 +227,7 @@ def test_si_falla_la_transcripcion_la_grabacion_queda_en_error(falsos):
     cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
 
     assert cuerpo["estado"] == "error"
-    assert [e["estado"] for e in cuerpo["etapas"]] == ["error", "error", "error"]
+    assert [e["estado"] for e in cuerpo["etapas"]] == ["error"] * 4
     assert cuerpo["informe"] is None
     # El texto de error de Groq es para depurar: no llega a la pantalla.
     assert cuerpo["motivo"] is None
@@ -292,6 +304,7 @@ def test_si_el_audio_dura_mas_de_5_minutos_termina_en_error(falsos):
     assert {e["tipo"]: e["estado"] for e in cuerpo["etapas"]} == {
         "transcripcion": "error",
         "velocidad": "error",
+        "muletillas": "error",
         "tono": "error",
     }
 
@@ -303,7 +316,8 @@ def test_si_quedo_atascada_al_consultarla_pasa_a_error(falsos):
     grabacion.update(estado="procesando", atascada=True)
     # Se cortó midiendo la velocidad: el tono todavía no había empezado.
     grabacion["etapas"]["velocidad"]["estado"] = "procesando"
-    grabacion["etapas"]["tono"].update(estado="pendiente", puntaje=None, resultado=None)
+    for tipo in ("muletillas", "tono"):
+        grabacion["etapas"][tipo].update(estado="pendiente", puntaje=None, resultado=None)
 
     cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
 
@@ -314,6 +328,7 @@ def test_si_quedo_atascada_al_consultarla_pasa_a_error(falsos):
     assert {e["tipo"]: e["estado"] for e in cuerpo["etapas"]} == {
         "transcripcion": "listo",
         "velocidad": "error",
+        "muletillas": "error",
         "tono": "error",
     }
 
@@ -436,10 +451,14 @@ def test_el_tono_entra_en_la_nota_con_su_peso(falsos):
 
     cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
 
-    # Velocidad 100 con peso 15 y tono 60 con peso 10: (1500 + 600) / 25 = 84.
+    # Velocidad y muletillas 100 (peso 15 cada una) y tono 60 (peso 10): 3600 / 40 = 90.
     assert cuerpo["informe"] == {
-        "nota_general": 84,
-        "recomendaciones": [velocidad.MENSAJES["ideal"], tono.MENSAJES["monotono"]],
+        "nota_general": 90,
+        "recomendaciones": [
+            velocidad.MENSAJES["ideal"],
+            SIN_MULETILLAS,
+            tono.MENSAJES["monotono"],
+        ],
     }
 
 
@@ -455,7 +474,7 @@ def test_si_falla_el_tono_la_grabacion_queda_lista_sin_el(falsos, fallo):
 
     # RN-25: se muestra lo que sí se analizó y el peso del tono se reparte.
     assert cuerpo["estado"] == "listo"
-    assert cuerpo["etapas"][2] == {
+    assert etapa_de(cuerpo, "tono") == {
         "tipo": "tono",
         "estado": "error",
         "puntaje": None,
@@ -473,8 +492,8 @@ def test_si_no_hay_voz_para_el_tono_no_cuenta_en_la_nota(falsos):
     cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
 
     assert cuerpo["estado"] == "listo"
-    assert cuerpo["etapas"][2]["estado"] == "error"
-    assert cuerpo["informe"]["recomendaciones"] == [velocidad.MENSAJES["ideal"]]
+    assert etapa_de(cuerpo, "tono")["estado"] == "error"
+    assert cuerpo["informe"]["recomendaciones"] == [velocidad.MENSAJES["ideal"], SIN_MULETILLAS]
 
 
 def test_sin_habla_suficiente_el_tono_no_se_mide(falsos, monkeypatch):
@@ -492,7 +511,7 @@ def test_sin_habla_suficiente_el_tono_no_se_mide(falsos, monkeypatch):
     cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
 
     assert cuerpo["estado"] == "error"
-    assert cuerpo["etapas"][2]["estado"] == "error"
+    assert etapa_de(cuerpo, "tono")["estado"] == "error"
     assert llamadas == []
 
 
@@ -505,7 +524,7 @@ def test_mide_el_tono_de_un_audio_de_verdad(falsos, monkeypatch):
 
     cuerpo = c.get(f"/api/grabaciones/{grabacion_id}").json()
 
-    etapa = cuerpo["etapas"][2]
+    etapa = etapa_de(cuerpo, "tono")
     assert etapa["estado"] == "listo"
     assert etapa["resultado"]["categoria"] == "monotono"
     assert etapa["resultado"]["medidas"]["altura_habitual_hz"] == pytest.approx(150, abs=2)

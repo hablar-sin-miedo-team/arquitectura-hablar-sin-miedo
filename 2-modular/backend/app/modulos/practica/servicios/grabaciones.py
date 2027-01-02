@@ -1,7 +1,7 @@
 """Grabar una exposición y seguir su análisis (HSM-32, contexto Práctica).
 
-Sprint 1: solo invitados; las cuentas llegan con HSM-37. Análisis: transcripción, velocidad
-y tono (HSM-36). Los demás se suman a ETAPAS cuando estén listos.
+Sprint 1: solo invitados; las cuentas llegan con HSM-37. Análisis: transcripción, velocidad,
+muletillas (HSM-35) y tono (HSM-36). Los demás se suman a ETAPAS cuando estén listos.
 """
 
 import json
@@ -32,9 +32,10 @@ MOTIVOS_PARA_LA_PERSONA = {
     MOTIVO_SIN_VOZ,
     repositorio.MOTIVO_ATASCADA,
 }
-ETAPAS = ["transcripcion", "velocidad", "tono"]
-# Para depurar: el tono no se mide si la grabación ya terminó en error.
-TONO_SIN_MEDIR = "No se midió el tono: la grabación terminó en error."
+ETAPAS = ["transcripcion", "velocidad", "muletillas", "tono"]
+# Para depurar: estos análisis no se hacen si la grabación ya terminó en error.
+SIN_MEDIR = "No se midió: la grabación terminó en error."
+OPCIONALES = ["muletillas", "tono"]
 # Tipo de cada formato, el mismo que acepta el bucket audios (migración 0001).
 TIPOS_DE_AUDIO = {
     ".webm": "audio/webm",
@@ -162,15 +163,16 @@ def analizar(grabacion_id: UUID, contenido: bytes, nombre: str) -> None:
             repositorio.fallar_etapa(
                 grabacion_id, "velocidad", "Sin transcripción no hay velocidad."
             )
-            repositorio.fallar_etapa(grabacion_id, "tono", TONO_SIN_MEDIR)
+            _saltar_opcionales(grabacion_id)
             repositorio.terminar(grabacion_id, "error")
             return
         estado = _medir_velocidad(grabacion_id, palabras)
         if estado == "listo":
+            _medir(grabacion_id, "muletillas", lambda: analisis.analizar_muletillas(palabras))
             _medir_tono(grabacion_id, contenido)
         else:
-            # Sin voz suficiente: el invitado vuelve a grabar, medir el tono no sirve.
-            repositorio.fallar_etapa(grabacion_id, "tono", TONO_SIN_MEDIR)
+            # Sin voz suficiente: el invitado vuelve a grabar, medir lo demás no sirve.
+            _saltar_opcionales(grabacion_id)
         repositorio.terminar(grabacion_id, estado)
     except Exception:
         # Por ejemplo, la base dejó de responder a mitad del análisis.
@@ -313,6 +315,26 @@ def _medir_tono(grabacion_id: UUID, contenido: bytes) -> None:
         repositorio.fallar_etapa(grabacion_id, "tono", resultado.mensaje)
         return
     repositorio.terminar_etapa(grabacion_id, "tono", resultado.puntaje, asdict(resultado))
+
+
+def _medir(grabacion_id: UUID, tipo: str, analizador) -> None:
+    """Un análisis que puede faltar: si falla, su peso se reparte en la nota (RN-25)."""
+    repositorio.empezar_etapa(grabacion_id, tipo)
+    try:
+        resultado = analizador()
+    except Exception as error:
+        registro.warning("Análisis de %s fallido en %s: %s", tipo, grabacion_id, error)
+        repositorio.fallar_etapa(grabacion_id, tipo, str(error))
+        return
+    if resultado.puntaje is None:
+        repositorio.fallar_etapa(grabacion_id, tipo, resultado.mensaje)
+        return
+    repositorio.terminar_etapa(grabacion_id, tipo, resultado.puntaje, asdict(resultado))
+
+
+def _saltar_opcionales(grabacion_id: UUID) -> None:
+    for tipo in OPCIONALES:
+        repositorio.fallar_etapa(grabacion_id, tipo, SIN_MEDIR)
 
 
 def _informe(grabacion: dict) -> dict | None:
