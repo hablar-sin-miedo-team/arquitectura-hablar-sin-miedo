@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  worker: { format: 'es' },
   server: {
     // En desarrollo, las llamadas a /api van al backend de FastAPI.
     // Con docker compose, el backend está en http://backend:8000.
